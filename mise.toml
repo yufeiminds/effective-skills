@@ -5,3 +5,22 @@
 go = "1.27.4"   # mirrors the go directive in cli/go.mod (cli/ validator)
 node = "24"     # `skills` CLI (installation, smoke tests)
 python = "3.13" # skill-creator eval tooling (development dependency)
+# agore-skill skill lifecycle CLI; keep in sync with the `version` input of
+# agore-dev/agore-skill in .github/workflows/agore-skill.yml.
+"github:agore-dev/agore-skill" = "0.3.0"
+
+[tasks."skills:inspect"]
+description = "Inspect skill context footprints with the pinned agore-skill CLI"
+run = "agore-skill inspect"
+
+[tasks."skills:lint"]
+description = "Lint all skills strictly with the pinned agore-skill CLI"
+run = "agore-skill lint --strict"
+
+[tasks."skills:lint:changed"]
+description = "Lint changed skills strictly with the pinned agore-skill CLI"
+run = "agore-skill lint --changed --strict"
+
+[tasks."skills:release"]
+description = "Release the skill tag on HEAD with the pinned agore-skill CLI"
+run = "agore-skill release --clean"
