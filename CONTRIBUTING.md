@@ -8,7 +8,9 @@ Engineering rules — how skills are structured, named, versioned, validated, an
 
 1. Fork the repository and create a branch: `git checkout -b <change>`
 2. Follow [AGENTS.md](AGENTS.md)
-3. Validate locally: `go -C cli run . validate` (CI runs the same check)
+3. Install pinned tools once with `mise install`, then validate locally:
+   `go -C cli run . validate` and `mise run skills:lint` (CI runs both the
+   repository validator and the reusable agore-skill Action)
 4. Open a pull request describing the change and its intended use
 
 For questions, open an issue.

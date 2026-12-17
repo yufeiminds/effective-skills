@@ -1,0 +1,61 @@
+name: Skill Lifecycle
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+    tags:
+      - "*/v*"
+      - "v*"
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Reusable Action from agore-dev/agore-skill main (includes PR #12).
+      # Pin to v0.4.0 once that release is tagged; the CLI version input stays
+      # aligned with the mise pin in mise.toml.
+      - name: Inspect changed skills
+        if: github.event_name == 'pull_request'
+        uses: agore-dev/agore-skill@8b2036a8656d995c1e38adb8a342e72c2e263ed6
+        with:
+          version: "0.3.0"
+          args: inspect --changed
+      - name: Lint changed skills
+        if: github.event_name == 'pull_request'
+        uses: agore-dev/agore-skill@8b2036a8656d995c1e38adb8a342e72c2e263ed6
+        with:
+          version: "0.3.0"
+          args: lint --changed --strict
+      - name: Inspect skills
+        if: github.event_name == 'push'
+        uses: agore-dev/agore-skill@8b2036a8656d995c1e38adb8a342e72c2e263ed6
+        with:
+          version: "0.3.0"
+          args: inspect
+      - name: Lint skills
+        if: github.event_name == 'push'
+        uses: agore-dev/agore-skill@8b2036a8656d995c1e38adb8a342e72c2e263ed6
+        with:
+          version: "0.3.0"
+          args: lint --strict
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Release skill
+        uses: agore-dev/agore-skill@8b2036a8656d995c1e38adb8a342e72c2e263ed6
+        with:
+          version: "0.3.0"
+          args: release --clean --tag "${{ github.ref_name }}"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

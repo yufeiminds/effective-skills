@@ -42,7 +42,13 @@ These split on one axis: who can invoke them. All skills in this repo are **mode
 
 ## Development
 
-Engineering rules — structure, versioning, validation, release flow — live in [AGENTS.md](AGENTS.md). The validator in `cli/` enforces them, and CI runs it on every push. Toolchains are pinned in `mise.toml`; run `mise install` once.
+Engineering rules — structure, versioning, validation, release flow — live in [AGENTS.md](AGENTS.md). Toolchains, including the [agore-skill](https://github.com/agore-dev/agore-skill) lifecycle CLI, are pinned in `mise.toml`; run `mise install` once.
+
+- `go -C cli run . validate` — repository-specific structure and convention checks
+- `mise run skills:lint` / `mise run skills:inspect` — agore-skill strict lint and context-budget inspection
+- `mise run skills:release` — build and publish a skill release for a `<skill>/vX.Y.Z` tag
+
+CI runs the validator and the reusable `agore-dev/agore-skill` GitHub Action defined in `.github/workflows/agore-skill.yml`.
 
 ## License
 

@@ -3,6 +3,15 @@
 All notable changes to this repository are documented here.
 Skills follow semver in their `metadata.version`; format adapted from [Keep a Changelog](https://keepachangelog.com).
 
+## 2026-12-18
+
+### Added
+
+- **agore-skill initialization** — `agore.yaml` generated with `agore-skill init --yes` and customized for this repository: `project.name: effective-skills`, `skill.paths: ["skills/*"]`, strict lint, and a `description_max_tokens: 140` budget that preserves diataxis's existing trigger description while keeping the default 120-token budget for other skills. `dist/` added to `.gitignore`.
+- **Skill Lifecycle workflow** — `.github/workflows/agore-skill.yml` runs `inspect` / `lint --changed --strict` on pull requests, full `inspect` / `lint --strict` on main, and `release --clean --tag` on `<skill>/v*` / `v*` tags. It calls the reusable `agore-dev/agore-skill` GitHub Action pinned to the commit that merged the action (CLI `version: 0.3.0`).
+- **mise-pinned agore-skill** — `mise.toml` pins `github:agore-dev/agore-skill` to `0.3.0`, matching the workflow's Action `version` input, and adds `skills:inspect`, `skills:lint`, `skills:lint:changed`, and `skills:release` tasks for local maintenance.
+- Docs: AGENTS.md, CONTRIBUTING.md, and README document the agore-skill lifecycle alongside the existing Go validator and consumption install routes.
+
 ## 2026-11-16
 
 ### Added
