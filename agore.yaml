@@ -7,7 +7,7 @@ project:
 workspace:
   base: main
 
-plugins: [skill@0.3, eval@0.1]
+plugins: [skill@0.4, eval@0.2]
 
 skill:
   paths:
@@ -19,12 +19,13 @@ skill:
   lint:
     strict: true
     budgets:
-      # Temporary project-wide ceiling: once agore-skill supports per-skill
-      # `overrides`, narrow the default back to 120 and relax only `diataxis`
-      # to 140 tokens.
-      description_max_tokens: 140
+      description_max_tokens: 120
       body_max_tokens: 2500
       body_max_lines: 300
+    overrides:
+      diataxis:
+        budgets:
+          description_max_tokens: 140
   release:
     publishers:
       - type: github

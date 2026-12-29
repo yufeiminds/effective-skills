@@ -62,6 +62,7 @@ scorers:
     args:
       rubric: rubrics/diataxis-purity.md
       model: models.dev:zhipuai/glm-4.7-flash
+      include_diff: true
 metrics:
   - pass_rate
   - mean_score

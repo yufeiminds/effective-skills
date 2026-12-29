@@ -29,6 +29,12 @@ models:
     params:
       temperature: 0.1
       max_tokens: 4096
+      extra:
+        thinking:
+          type: disabled
+    rate_limit:
+      concurrency: 1
+    timeout_s: 180
 skills:
   diataxis: ..
 benchmark: ./benchmark.yaml
