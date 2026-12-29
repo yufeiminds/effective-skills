@@ -27,6 +27,11 @@ jobs:
           persist-credentials: false
 
       - uses: agore-dev/setup-agore@v0
+        with:
+          # Upstream matcher file registers several patterns under the same
+          # owner, which the Actions runner rejects as a duplicate. Disable it
+          # until setup-agore ships unique owners.
+          problem-matcher: false
 
       - name: Inspect changed skills
         if: github.event_name == 'pull_request'
@@ -59,6 +64,8 @@ jobs:
           persist-credentials: false
 
       - uses: agore-dev/setup-agore@v0
+        with:
+          problem-matcher: false
 
       - name: Self-test deterministic diataxis grader
         run: python3 -m unittest discover -s skills/diataxis/evals/scripts -p 'test_*.py' -v
@@ -105,6 +112,8 @@ jobs:
 
       - uses: agore-dev/setup-agore@v0
         if: ${{ steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+        with:
+          problem-matcher: false
 
       - name: Inspect GLM evaluation
         if: ${{ steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
@@ -142,6 +151,8 @@ jobs:
           persist-credentials: false
 
       - uses: agore-dev/setup-agore@v0
+        with:
+          problem-matcher: false
 
       - name: Release skill
         env:
