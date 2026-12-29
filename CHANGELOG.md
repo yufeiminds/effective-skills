@@ -3,6 +3,19 @@
 All notable changes to this repository are documented here.
 Skills follow semver in their `metadata.version`; format adapted from [Keep a Changelog](https://keepachangelog.com).
 
+## 2026-12-29
+
+### Added
+
+- **Agore governance** — root `agore.yaml` declares plugins (`skill@0.4`, `eval@0.2`), skill discovery under `skills/*` with eval/test exclusions, strict lint budgets with a 120-token global description ceiling plus a `diataxis` per-skill override at 140, and the GitHub release publisher.
+- **Unified CI workflow** — `.github/workflows/agore.yml` uses `agore-dev/setup-agore@v0` (v0.1.1, default problem matcher enabled) for PR/full-main skill inspect + strict lint, zero-key eval smoke checks (grader unit tests, `eval.mock.yaml` inspect + eval), a secret-gated non-fork GLM A/B job with a permanent free-model allowlist guard, GitHub step summary, PR commenting, and tag-driven `agore skill release`.
+- **Diátaxis executable eval suite** — `skills/diataxis/evals/` gains three realistic fixture workspaces (`mixed-readme`, `docs-expansion`, `code-bugfix-boundary`) with source-of-truth files, the zero-token `agore-eval.grader/v1` command scorer `grade_diataxis.py` with unit tests, the binary Checklist rubric `rubrics/diataxis-purity.md`, `benchmark.yaml` with workspace-aware `include_diff: true` judging, the zero-key smoke config `eval.mock.yaml`, and the GLM-4.7-Flash A/B config `eval.glm.yaml` with disabled thinking, concurrency 1 rate limiting, and a 180s timeout. Existing `evals.json` remains for backward compatibility.
+- **Dev tooling** — `.gitignore` ignores `dist/` and `runs/`; `mise.toml` adds agore sync/inspect/lint/eval-smoke and eval-test tasks; `cli/` validator and `.github/workflows/validate.yml` stay intact.
+
+### Changed
+
+- **diataxis 2.1.1** — upgrades the formal agore-eval benchmark assets for agore-skill 0.4.0 and agore-eval 0.2.0 alongside the existing skill instructions.
+
 ## 2026-11-16
 
 ### Added

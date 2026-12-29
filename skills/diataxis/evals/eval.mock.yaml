@@ -1,0 +1,195 @@
+# Zero-key CI smoke evaluation. The mock model performs scripted write_file
+# calls so the full chain (workspace fixture -> builtin agent -> command scorer)
+# runs without any API key. The inline single-case benchmark keeps the smoke
+# path fast and deterministic; benchmark.yaml carries the three real cases.
+name: diataxis-smoke
+version: "1"
+description: Zero-key smoke test for the Diataxis workspace fixture, mock agent, and deterministic command scorer.
+trials: 1
+agents:
+  solver:
+    driver: builtin
+    tools: [read_file, write_file, list_dir]
+    limits:
+      max_steps: 12
+models:
+  mock:
+    protocol: mock
+    script:
+      - tool: write_file
+        args:
+          path: docs/tutorials/first-scan.md
+          content: |
+            # Tutorial: scan your first log directory
+
+            In this tutorial we will install sift, scan a log directory, and read
+            the result.
+
+            1. Install sift with the installer script:
+
+               ```sh
+               curl -fsSL https://get.sift.example/install.sh | sh
+               ```
+
+               You should see `sift installed to ~/.local/bin/sift`.
+
+            2. Scan a log directory:
+
+               ```sh
+               sift scan ./logs
+               ```
+
+               You should see one line per match and a final count such as
+               `3 matches in 2 files`.
+
+            3. Narrow the scan to errors from the last hour:
+
+               ```sh
+               sift scan ./logs --level error --since 1h
+               ```
+
+               The count line should now include only error lines.
+      - tool: write_file
+        args:
+          path: docs/how-to-guides/fix-permission-errors.md
+          content: |
+            # How to fix permission denied errors when scanning logs
+
+            1. Check that your user can read the log file:
+
+               ```sh
+               ls -l ./logs/app.log
+               ```
+
+            2. Add read permission for your user:
+
+               ```sh
+               chmod +r ./logs/app.log
+               ```
+
+            3. Re-run the scan:
+
+               ```sh
+               sift scan ./logs
+               ```
+
+               The scan should now complete without a permission error.
+      - tool: write_file
+        args:
+          path: docs/reference/cli.md
+          content: |
+            # sift CLI reference
+
+            ## Commands
+
+            | Command | Purpose |
+            | --- | --- |
+            | `sift scan <path>` | Scan a file or directory tree for matching log lines. |
+            | `sift summarize` | Group recent scan results. |
+            | `sift config` | Print or reset the active configuration file. |
+
+            ## `sift scan <path>`
+
+            | Flag | Default | Description |
+            | --- | --- | --- |
+            | `--level` | `info` | Minimum level to include: `error`, `warn`, `info`, `debug`. |
+            | `--since` | `24h` | Only include lines newer than this duration. |
+            | `--format` | `text` | Output format: `text` or `json`. |
+            | `--follow` | `false` | Keep scanning as new lines are appended. |
+
+            ## `sift summarize`
+
+            | Flag | Default | Description |
+            | --- | --- | --- |
+            | `--top` | `10` | Number of groups to show. |
+            | `--by` | `level` | Grouping key: `level` or `source`. |
+            | `--json` | `false` | Emit the summary as JSON. |
+
+            ## `sift config`
+
+            | Flag | Default | Description |
+            | --- | --- | --- |
+            | `--path` | `~/.config/sift/config.toml` | Configuration file to read or write. |
+            | `--reset` | `false` | Rewrite the configuration file with defaults. |
+
+            ## Global flags
+
+            | Flag | Default | Description |
+            | --- | --- | --- |
+            | `--help` | `false` | Show command help. |
+            | `--version` | `false` | Print the sift version. |
+
+            ## Environment variables
+
+            | Variable | Default | Description |
+            | --- | --- | --- |
+            | `SIFT_HOME` | `~/.config/sift` | Directory holding configuration and state. |
+            | `SIFT_LOG_LEVEL` | `warn` | Diagnostic verbosity for sift itself. |
+            | `SIFT_NO_COLOR` | `false` | Disable ANSI color in terminal output. |
+            | `SIFT_MAX_LINE_BYTES` | `65536` | Maximum bytes read from a single log line. |
+
+            ## Exit codes
+
+            | Code | Meaning |
+            | --- | --- |
+            | `0` | Scan completed and matched at least one line. |
+            | `1` | Runtime error. |
+            | `2` | Invalid command line usage. |
+            | `3` | Scan completed with no matches. |
+      - tool: write_file
+        args:
+          path: docs/explanation/why-sift.md
+          content: |
+            # About sift's local-first design
+
+            sift is deliberately local-first: log lines can contain customer data,
+            so scanning never uploads raw lines by default. The scanner streams
+            files instead of building an index, trading slower repeated scans for a
+            small memory footprint and no background daemon.
+      - tool: write_file
+        args:
+          path: README.md
+          content: |
+            # sift
+
+            sift is a local log scanner for small teams. It reads log files from
+            disk, filters matching lines, and prints a compact summary without
+            sending data to a remote service.
+
+            New users should start with the tutorial; task-focused readers can jump
+            to the how-to guides, reference, or explanation.
+
+            - [Tutorial: scan your first log directory](docs/tutorials/first-scan.md)
+            - [How to fix permission denied errors](docs/how-to-guides/fix-permission-errors.md)
+            - [sift CLI reference](docs/reference/cli.md)
+            - [About sift's local-first design](docs/explanation/why-sift.md)
+      - text: "Split README.md into Diátaxis docs: created a Tutorial, a How-to guide, a Reference, and an Explanation under docs/, and turned README.md into a concise overview landing page. Verified every flag, environment variable, and default against src/cli_spec.json. Anti-pattern scan: removed the mixed tutorial/reference content and the 'You will learn' framing."
+benchmark:
+  name: diataxis-smoke
+  version: "1"
+  cases:
+    - id: mixed-readme-smoke
+      workspace: fixtures/mixed-readme
+      input: |
+        Split README.md into Diátaxis four-quadrant docs under docs/, turn
+        README.md into a concise landing page, verify CLI facts against
+        src/cli_spec.json, and summarize the result.
+      tags:
+        - mixed-readme
+        - smoke
+      metadata:
+        mode: mixed-readme
+        fixture: mixed-readme
+  scorers:
+    - id: deterministic-grade
+      ref: command
+      args:
+        command: ["python3", "scripts/grade_diataxis.py"]
+  metrics:
+    - pass_rate
+    - mean_score
+    - latency_ms
+    - scorer.deterministic-grade
+base:
+  agent: solver
+  model: mock

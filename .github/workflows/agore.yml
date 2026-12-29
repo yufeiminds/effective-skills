@@ -1,0 +1,228 @@
+name: Agore Governance
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags:
+      - "*/v*"
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agore-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  skill-verify:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: agore-dev/setup-agore@v0
+
+      - name: Inspect changed skills
+        if: github.event_name == 'pull_request'
+        run: agore skill inspect --changed
+
+      - name: Lint changed skills
+        if: github.event_name == 'pull_request'
+        run: agore skill lint --changed --strict
+
+      - name: Inspect all skills
+        if: github.event_name != 'pull_request'
+        run: agore skill inspect
+
+      - name: Lint all skills
+        if: github.event_name != 'pull_request'
+        run: agore skill lint --strict
+
+  eval-smoke:
+    if: >-
+      ${{
+        github.event_name == 'pull_request' ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        github.event_name == 'workflow_dispatch'
+      }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: agore-dev/setup-agore@v0
+
+      - name: Self-test deterministic diataxis grader
+        run: python3 -m unittest discover -s skills/diataxis/evals/scripts -p 'test_*.py' -v
+
+      - name: Inspect zero-key mock evaluation
+        run: agore eval inspect skills/diataxis/evals/eval.mock.yaml
+
+      - name: Run zero-key mock evaluation
+        run: agore eval eval skills/diataxis/evals/eval.mock.yaml --out runs --quiet
+
+  eval-glm:
+    if: >-
+      ${{
+        (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false) ||
+        github.event_name == 'workflow_dispatch'
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      # secrets are not available in step-level `if` expressions; expose the
+      # presence of ZHIPU_API_KEY as a boolean env flag for gating.
+      HAS_ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect relevant changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "${BASE_SHA}...${HEAD_SHA}" | grep -q '^skills/diataxis/'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Guard GLM free-model allowlist
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: |
+          python3 - <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          allowed = {"glm-4.7-flash", "glm-4.5-flash"}
+          files = [
+              Path("skills/diataxis/evals/eval.glm.yaml"),
+              Path("skills/diataxis/evals/benchmark.yaml"),
+          ]
+          models = set()
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              config_lines = []
+              for line in text.splitlines():
+                  stripped = line.lstrip()
+                  if stripped.startswith("#"):
+                      continue
+                  config_lines.append(line.split("#", 1)[0])
+              config = "\n".join(config_lines)
+              for match in re.finditer(
+                  r"(?i)(?:models\.dev:)?(?:zhipuai|zhipu)/([a-z0-9._-]+)", config
+              ):
+                  models.add(match.group(1).lower())
+              if path.name == "eval.glm.yaml":
+                  in_models = False
+                  models_indent = 0
+                  for line in config.splitlines():
+                      if not line.strip():
+                          continue
+                      indent = len(line) - len(line.lstrip())
+                      if re.match(r"^\s*models:\s*$", line):
+                          in_models, models_indent = True, indent
+                          continue
+                      if in_models:
+                          if indent <= models_indent:
+                              in_models = False
+                          else:
+                              match = re.match(
+                                  r"^\s*(?:id|model):\s*['\"]?([^'\"\s]+)", line
+                              )
+                              if match:
+                                  value = match.group(1).rsplit("/", 1)[-1]
+                                  models.add(value.lower())
+              else:
+                  for match in re.finditer(
+                      r"(?m)^\s*(?:model|models):\s*(.+)$", config
+                  ):
+                      value = match.group(1).strip()
+                      if value.startswith("["):
+                          parts = value.strip("[]").split(",")
+                      else:
+                          parts = [value]
+                      for part in parts:
+                          part = part.strip().strip("'\"")
+                          if not part:
+                              continue
+                          ident = part.split()[0].rsplit("/", 1)[-1]
+                          if ident.lower() != "none":
+                              models.add(ident.lower())
+
+          print("Discovered GLM/Zhipu model IDs:", sorted(models) or ["<none>"])
+          disallowed = sorted(model for model in models if model not in allowed)
+          if not models or disallowed:
+              if disallowed:
+                  print(
+                      "ERROR: disallowed GLM/Zhipu model(s): " + ", ".join(disallowed),
+                      file=sys.stderr,
+                  )
+              else:
+                  print("ERROR: no GLM/Zhipu model ID found in eval configs", file=sys.stderr)
+              raise SystemExit(1)
+          print("OK: all GLM/Zhipu model IDs are on the permanent free allowlist")
+          PY
+
+      - uses: agore-dev/setup-agore@v0
+        if: ${{ steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+
+      - name: Inspect GLM evaluation
+        if: ${{ steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+        env:
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+        run: agore eval inspect skills/diataxis/evals/eval.glm.yaml
+
+      - name: Run GLM A/B evaluation
+        if: ${{ steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+        env:
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+        run: agore eval eval skills/diataxis/evals/eval.glm.yaml --concurrency 1 --out runs --quiet --github-step-summary
+
+      - name: Comment evaluation results on PR
+        if: >-
+          ${{
+            github.event_name == 'pull_request' &&
+            steps.changes.outputs.changed == 'true' &&
+            env.HAS_ZHIPU_API_KEY == 'true'
+          }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+        run: agore eval ci comment --runs-dir runs
+
+  skill-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: agore-dev/setup-agore@v0
+
+      - name: Release skill
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: agore skill release --clean --tag "${{ github.ref_name }}"

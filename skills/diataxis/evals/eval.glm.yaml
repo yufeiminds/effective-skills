@@ -1,0 +1,45 @@
+# A/B benchmark: GLM-4.7-Flash with no skill vs. with the diataxis skill.
+#
+# The model entry below resolves the catalog record
+# `models.dev:zhipuai/glm-4.7-flash` by provider + id, and adds explicit
+# sampling parameters for low-variance repeatable runs.
+#
+# Local zero-cost run (Zhipu's free tier):
+#   export ZHIPU_API_KEY=...
+#   agore eval inspect skills/diataxis/evals/eval.glm.yaml
+#   agore eval eval skills/diataxis/evals/eval.glm.yaml --concurrency 1 --out runs
+#
+# Keep --concurrency 1 on the free tier to avoid rate limits. The checklist
+# rubric judge also uses models.dev:zhipuai/glm-4.7-flash and reads
+# ZHIPU_API_KEY through the catalog's provider env mapping.
+name: diataxis-glm-ab
+version: "1"
+description: Compare GLM-4.7-Flash without a skill and with the diataxis skill on the three Diataxis fixtures.
+trials: 1
+agents:
+  solver:
+    driver: builtin
+    tools: [read_file, write_file, list_dir]
+    limits:
+      max_steps: 30
+models:
+  glm:
+    provider: zhipuai
+    id: glm-4.7-flash
+    params:
+      temperature: 0.1
+      max_tokens: 4096
+      extra:
+        thinking:
+          type: disabled
+    rate_limit:
+      concurrency: 1
+    timeout_s: 180
+skills:
+  diataxis: ..
+benchmark: ./benchmark.yaml
+base:
+  agent: solver
+  model: glm
+matrix:
+  skill: [none, diataxis]
