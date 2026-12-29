@@ -10,7 +10,7 @@ description: >
 license: MIT
 metadata:
   author: yufeiminds
-  version: "2.1.1"
+  version: "2.1.2"
 ---
 
 # Diátaxis

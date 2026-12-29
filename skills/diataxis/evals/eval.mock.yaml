@@ -13,6 +13,13 @@ agents:
     limits:
       max_steps: 12
 models:
+  # Named target for benchmark.yaml's `llm_judge` (`model: glm`). Offline this
+  # resolves to a mock endpoint with no API key, so the judge is skipped rather
+  # than erroring while the deterministic grader still exercises the full run.
+  glm:
+    protocol: mock
+    script:
+      - text: "{}"
   mock:
     protocol: mock
     script:
