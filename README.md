@@ -44,7 +44,15 @@ These split on one axis: who can invoke them. All skills in this repo are **mode
 
 Engineering rules — structure, versioning, validation, release flow — live in [AGENTS.md](AGENTS.md). The validator in `cli/` enforces them, and CI runs it on every push. Toolchains are pinned in `mise.toml`; run `mise install` once.
 
-Agore governance lives in `agore.yaml`. `mise run agore:lint` runs strict skill lint, and `mise run agore:eval:mock` exercises the executable `agore-eval` Diátaxis suite with zero API keys; see [skills/diataxis/evals/README.md](skills/diataxis/evals/README.md) for the full asset set.
+Agore governance lives in `agore.yaml` (`skill@0.4`, `eval@0.4.0`). `mise run agore:lint` runs strict skill lint, and `mise run agore:eval:mock` exercises the executable `agore-eval` suites for both skills with zero API keys; see [skills/diataxis/evals/README.md](skills/diataxis/evals/README.md) and [skills/clean-code/evals/README.md](skills/clean-code/evals/README.md) for the full asset sets.
+
+CI on pull requests and pushes to `main` runs only fast zero-key checks — skill inspect/lint, grader and script unit tests, and both mock evaluations — plus tag-driven skill releases. Model-backed evaluation is opt-in through [`.github/workflows/eval-on-demand.yml`](.github/workflows/eval-on-demand.yml):
+
+- comment `/eval`, `/eval diataxis`, `/eval clean-code`, or `/eval all` on a pull request (owners, members, and collaborators only);
+- add the `run-eval` label to a pull request; or
+- run the **Eval On Demand** workflow manually with `skill` (`clean-code`, `diataxis`, or `all`) and an optional `pr_number`.
+
+Each target skill creates an `Agore Eval (<skill>)` GitHub Check Run from `in_progress` to completed with the Skill Lift summary, uploads a 14-day `<skill>-eval-glm-reports` artifact, and posts or updates a per-skill PR comment using a distinct comment marker.
 
 ## License
 

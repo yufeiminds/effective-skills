@@ -1,0 +1,362 @@
+name: Eval On Demand
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      skill:
+        description: Skill to evaluate
+        required: true
+        type: choice
+        default: clean-code
+        options:
+          - clean-code
+          - diataxis
+          - all
+      pr_number:
+        description: Optional pull request number for PR comment reporting
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+  issues: write
+
+concurrency:
+  group: eval-on-demand-${{ github.event.issue.number || github.event.pull_request.number || github.event.inputs.pr_number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    name: Resolve on-demand trigger
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.trigger.outputs.should_run }}
+      trigger_source: ${{ steps.trigger.outputs.trigger_source }}
+      pr_number: ${{ steps.trigger.outputs.pr_number }}
+      head_sha: ${{ steps.trigger.outputs.head_sha }}
+      head_ref: ${{ steps.trigger.outputs.head_ref }}
+      args: ${{ steps.trigger.outputs.args }}
+      actor: ${{ steps.trigger.outputs.actor }}
+      reason: ${{ steps.trigger.outputs.reason }}
+    steps:
+      - name: Checkout default branch for agore.yaml
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - uses: agore-dev/setup-agore@v0
+
+      - id: trigger
+        name: Resolve trigger and authorize actor
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: agore eval ci trigger --github-output
+
+      - name: Explain skipped trigger
+        if: ${{ steps.trigger.outputs.should_run != 'true' }}
+        env:
+          REASON: ${{ steps.trigger.outputs.reason }}
+        run: echo "${REASON}"
+
+  prepare:
+    name: Prepare evaluation targets
+    needs: trigger
+    if: ${{ needs.trigger.outputs.should_run == 'true' }}
+    runs-on: ubuntu-latest
+    outputs:
+      skills: ${{ steps.targets.outputs.skills }}
+    steps:
+      - name: Checkout evaluated commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.trigger.outputs.head_sha != '' && needs.trigger.outputs.head_sha || github.sha }}
+          persist-credentials: false
+
+      - uses: agore-dev/setup-agore@v0
+
+      - name: Guard GLM free-model allowlist
+        run: |
+          python3 - <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          allowed = {"glm-4.7-flash", "glm-4.5-flash"}
+          files = [
+              Path("skills") / skill / "evals" / name
+              for skill in ("diataxis", "clean-code")
+              for name in ("eval.glm.yaml", "benchmark.yaml")
+          ]
+          models = set()
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              config_lines = []
+              for line in text.splitlines():
+                  stripped = line.lstrip()
+                  if stripped.startswith("#"):
+                      continue
+                  config_lines.append(line.split("#", 1)[0])
+              config = "\n".join(config_lines)
+              for match in re.finditer(
+                  r"(?i)(?:models\.dev:)?(?:zhipuai|zhipu)/([a-z0-9._-]+)", config
+              ):
+                  models.add(match.group(1).lower())
+              if path.name == "eval.glm.yaml":
+                  in_models = False
+                  models_indent = 0
+                  for line in config.splitlines():
+                      if not line.strip():
+                          continue
+                      indent = len(line) - len(line.lstrip())
+                      if re.match(r"^\s*models:\s*$", line):
+                          in_models, models_indent = True, indent
+                          continue
+                      if in_models:
+                          if indent <= models_indent:
+                              in_models = False
+                          else:
+                              match = re.match(
+                                  r"^\s*(?:id|model):\s*['\"]?([^'\"\s]+)", line
+                              )
+                              if match:
+                                  value = match.group(1).rsplit("/", 1)[-1]
+                                  models.add(value.lower())
+              else:
+                  for match in re.finditer(
+                      r"(?m)^\s*(?:model|models):\s*(.+)$", config
+                  ):
+                      value = match.group(1).strip()
+                      if value.startswith("["):
+                          parts = value.strip("[]").split(",")
+                      else:
+                          parts = [value]
+                      for part in parts:
+                          part = part.strip().strip("'\"")
+                          if not part:
+                              continue
+                          ident = part.split()[0].rsplit("/", 1)[-1]
+                          # "none" is the no-skill/no-MCP sentinel; "glm" is a
+                          # local models.glm key reference validated in eval.glm.yaml.
+                          if ident.lower() not in {"none", "glm"}:
+                              models.add(ident.lower())
+
+          print("Discovered GLM/Zhipu model IDs:", sorted(models) or ["<none>"])
+          disallowed = sorted(model for model in models if model not in allowed)
+          if not models or disallowed:
+              if disallowed:
+                  print(
+                      "ERROR: disallowed GLM/Zhipu model(s): " + ", ".join(disallowed),
+                      file=sys.stderr,
+                  )
+              else:
+                  print("ERROR: no GLM/Zhipu model ID found in eval configs", file=sys.stderr)
+              raise SystemExit(1)
+          print("OK: all GLM/Zhipu model IDs are on the permanent free allowlist")
+          PY
+
+      - id: targets
+        name: Resolve target skills
+        env:
+          TRIGGER_ARGS: ${{ needs.trigger.outputs.args }}
+          TRIGGER_SOURCE: ${{ needs.trigger.outputs.trigger_source }}
+          HEAD_SHA: ${{ needs.trigger.outputs.head_sha }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          raw="$(printf '%s' "${TRIGGER_ARGS:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          case "${raw}" in
+            ""|all)
+              skills='["diataxis","clean-code"]'
+              ;;
+            diataxis)
+              skills='["diataxis"]'
+              ;;
+            clean-code)
+              skills='["clean-code"]'
+              ;;
+            *)
+              echo "::error::Invalid eval target '${raw}'. Allowed targets: diataxis, clean-code, all."
+              name="Agore Eval (invalid target)"
+              check_out="$(mktemp)"
+              GITHUB_OUTPUT="${check_out}" agore eval ci check \
+                --status in_progress \
+                --sha "${HEAD_SHA:-$GITHUB_SHA}" \
+                --name "${name}" \
+                --message "Evaluation cannot start: invalid target '${raw}'." \
+                --github-output
+              check_id="$(awk -F= '$1 == "check_run_id" { print $2 }' "${check_out}" | tail -n 1)"
+              rm -f "${check_out}"
+              if [ -z "${check_id}" ]; then
+                echo "::error::Failed to create a Check Run for the invalid eval target."
+                exit 1
+              fi
+              agore eval ci check \
+                --check-run-id "${check_id}" \
+                --status completed \
+                --conclusion failure \
+                --title "${name}" \
+                --message "Invalid eval target '${raw}'. Allowed targets: diataxis, clean-code, all."
+              exit 1
+              ;;
+          esac
+          echo "Resolved target skills (${TRIGGER_SOURCE}): ${skills}"
+          echo "skills=${skills}" >> "${GITHUB_OUTPUT}"
+
+  evaluate:
+    name: Evaluate ${{ matrix.skill }}
+    needs: [trigger, prepare]
+    if: ${{ needs.trigger.outputs.should_run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        skill: ${{ fromJSON(needs.prepare.outputs.skills || '["clean-code"]') }}
+    steps:
+      - name: Checkout evaluated commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.trigger.outputs.head_sha != '' && needs.trigger.outputs.head_sha || github.sha }}
+          persist-credentials: false
+
+      - uses: agore-dev/setup-agore@v0
+
+      - id: check
+        name: Create in-progress GitHub Check Run
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ needs.trigger.outputs.head_sha }}
+          SKILL: ${{ matrix.skill }}
+          TRIGGER_SOURCE: ${{ needs.trigger.outputs.trigger_source }}
+          PR_NUMBER: ${{ needs.trigger.outputs.pr_number }}
+        run: |
+          set -euo pipefail
+          agore eval ci check \
+            --status in_progress \
+            --sha "${HEAD_SHA:-$GITHUB_SHA}" \
+            --name "Agore Eval (${SKILL})" \
+            --message "Evaluation started for ${SKILL} (${TRIGGER_SOURCE}, PR #${PR_NUMBER:-n/a})." \
+            --github-output
+
+      - id: eval
+        name: Run ${{ matrix.skill }} GLM evaluation
+        continue-on-error: true
+        env:
+          HAS_ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY != '' }}
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+          SKILL: ${{ matrix.skill }}
+        run: |
+          set -euo pipefail
+          if [ "${HAS_ZHIPU_API_KEY}" != "true" ]; then
+            echo "::error::ZHIPU_API_KEY secret is not configured; refusing to run ${SKILL} GLM evaluation."
+            exit 1
+          fi
+          agore eval eval "skills/${SKILL}/evals/eval.glm.yaml" \
+            --out "runs/${SKILL}" \
+            --quiet \
+            --github-step-summary
+
+      - name: Upload ${{ matrix.skill }} evaluation reports
+        if: ${{ always() && hashFiles('runs/**/report.html', 'runs/**/summary.json', 'runs/**/report.md') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.skill }}-eval-glm-reports
+          path: |
+            runs/**/report.html
+            runs/**/summary.json
+            runs/**/report.md
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - id: complete
+        name: Complete GitHub Check Run
+        if: ${{ always() }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHECK_RUN_ID: ${{ steps.check.outputs.check_run_id }}
+          EVAL_OUTCOME: ${{ steps.eval.outcome }}
+          JOB_STATUS: ${{ job.status }}
+          HEAD_SHA: ${{ needs.trigger.outputs.head_sha }}
+          SKILL: ${{ matrix.skill }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CHECK_RUN_ID:-}" ]; then
+            echo "No in-progress Check Run ID was recorded; nothing to complete."
+            exit 0
+          fi
+          summary="$(find "runs/${SKILL}" -name summary.json -print -quit 2>/dev/null || true)"
+          args=(
+            --check-run-id "${CHECK_RUN_ID}"
+            --status completed
+            --sha "${HEAD_SHA:-$GITHUB_SHA}"
+            --name "Agore Eval (${SKILL})"
+          )
+          if [ "${EVAL_OUTCOME:-}" = "cancelled" ] || [ "${JOB_STATUS:-}" = "cancelled" ]; then
+            args+=(--conclusion cancelled --title "Agore Eval (${SKILL}) cancelled" --message "Evaluation for ${SKILL} was cancelled before completion.")
+          elif [ -n "${summary}" ]; then
+            args+=(--summary "${summary}")
+          else
+            args+=(--conclusion failure --title "Agore Eval (${SKILL}) failed" --message "Evaluation for ${SKILL} did not produce summary.json (step outcome: ${EVAL_OUTCOME:-unknown}, job status: ${JOB_STATUS:-unknown}). Check the workflow logs for details.")
+          fi
+          agore eval ci check "${args[@]}" --github-output
+
+      - name: Comment evaluation results on PR
+        if: >-
+          ${{
+            always() &&
+            needs.trigger.outputs.pr_number != '' &&
+            needs.trigger.outputs.pr_number != '0' &&
+            hashFiles('runs/**/summary.json') != ''
+          }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ needs.trigger.outputs.pr_number }}
+          HEAD_SHA: ${{ needs.trigger.outputs.head_sha }}
+          SKILL: ${{ matrix.skill }}
+        run: |
+          set -euo pipefail
+          summary="$(find "runs/${SKILL}" -name summary.json -print -quit 2>/dev/null || true)"
+          if [ -z "${summary}" ]; then
+            echo "No summary.json found for ${SKILL}; skipping PR comment."
+            exit 0
+          fi
+          agore eval ci comment \
+            --runs-dir "runs/${SKILL}" \
+            --pr "${PR_NUMBER}" \
+            --sha "${HEAD_SHA:-$GITHUB_SHA}" \
+            --marker "<!-- agore-eval-report:v1:${SKILL} -->"
+
+  cleanup:
+    name: Remove run-eval label
+    needs: [trigger, prepare, evaluate]
+    if: >-
+      ${{
+        always() &&
+        needs.trigger.outputs.should_run == 'true' &&
+        needs.trigger.outputs.trigger_source == 'label' &&
+        needs.trigger.outputs.pr_number != '' &&
+        needs.trigger.outputs.pr_number != '0'
+      }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove run-eval label (best effort)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ needs.trigger.outputs.pr_number }}
+        run: |
+          set +e
+          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels/run-eval"
+          status=$?
+          if [ "${status}" -ne 0 ]; then
+            echo "::warning::Unable to remove run-eval label (status ${status}); continuing."
+          fi
+          exit 0

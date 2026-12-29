@@ -37,5 +37,8 @@ agore eval eval skills/clean-code/evals/eval.mock.yaml --out runs --quiet
 ZHIPU_API_KEY=... agore eval eval skills/clean-code/evals/eval.glm.yaml --out runs
 ```
 
-In CI, both eval jobs upload `runs/**/report.html`, `runs/**/summary.json`, and
-`runs/**/report.md` as GitHub Actions artifacts retained for 14 days.
+In CI, `eval-smoke` runs the zero-key mock suite on pull requests and pushes to
+`main`, while `.github/workflows/eval-on-demand.yml` runs the GLM A/B evaluation
+on `/eval clean-code`, the `run-eval` label, or manual dispatch, uploading
+`runs/**/report.html`, `runs/**/summary.json`, and `runs/**/report.md` as
+14-day GitHub Actions artifacts.

@@ -3,13 +3,22 @@
 All notable changes to this repository are documented here.
 Skills follow semver in their `metadata.version`; format adapted from [Keep a Changelog](https://keepachangelog.com).
 
+## 2026-12-30
+
+### Added
+
+- **On-demand GLM evaluation with GitHub Checks** — adds `.github/workflows/eval-on-demand.yml` on `agore-eval` v0.4.0: trigger authorization through `agore eval ci trigger` for PR comments (`/eval`, `/eval diataxis`, `/eval clean-code`, `/eval all`), the `run-eval` label, and `workflow_dispatch` (`skill` plus optional `pr_number`); it checks out `head_sha`, keeps the permanent free-model allowlist and `ZHIPU_API_KEY` guards, creates `Agore Eval (<skill>)` GitHub Check Runs as `in_progress`, runs `agore eval eval ... --github-step-summary` with `continue-on-error`, completes each Check Run with the Skill Lift summary (or explicit `cancelled`/`failure` fallbacks), uploads 14-day `<skill>-eval-glm-reports` artifacts, comments on the PR with a distinct `--marker` per skill, and best-effort removes `run-eval` after a label-triggered run.
+
+### Changed
+
+- **Fast zero-key PR CI and `agore-eval` 0.4.0** — `agore.yaml` upgrades `eval@0.3.1` to `eval@0.4.0`; `.github/workflows/agore.yml` drops the timed run and automatic PR GLM job so pull requests and pushes to `main` run only `skill-verify` and `eval-smoke` (both skills' grader tests, snapshot exporter tests, and zero-key mock evaluations) plus tag-driven `skill-release`. `README.md` and both `skills/*/evals/README.md` files document the `/eval` comment, `run-eval` label, and manual dispatch triggers and their GitHub Check Run and report behavior.
+
 ## 2026-12-29
 
 ### Added
 
 - **clean-code executable eval suite** — `skills/clean-code/evals/` gains three self-contained Python 3 `unittest` fixture workspaces (`shallow-wrappers-and-duplication`, `mixed-handler-refactor`, `minimal-bugfix-boundary`) with behavior-preservation safety nets, the zero-token `agore-eval.grader/v1` command scorer `scripts/grade_clean_code.py` (runs the real fixture tests in the workspace and against pristine baseline tests, checks duplicate formatting convergence, hollow wrapper/export cleanup, handler decomposition, and boundary restraint, ignoring `.agore-eval/` and hidden tool directories), 17 grader unit tests, the binary checklist rubric `rubrics/clean-code-quality.md`, de-spoiled `benchmark.yaml`, zero-key `eval.mock.yaml`, and serial-paced GLM-4.7-Flash A/B `eval.glm.yaml` with the `shell` tool enabled for agent self-verification.
 - **Dogfood snapshot exporter** — `scripts/export_dogfood_snapshot.py` (with 10 unit tests) turns `agore skill inspect --json`, `agore skill lint --json`, and one or more `agore-eval` `summary.json` files into a sanitized `agore.dev` schema 1.0 snapshot (`skills[]` budgets/lint and `evalMatrices[]` with clamped pass rates, deltas, costs, latency, and optional report URL).
-- **Nightly off-peak evaluation schedule** — `.github/workflows/agore.yml` adds `schedule: cron '0 20 * * *'` (UTC 20:00 = Beijing 04:00) to avoid Zhipu free-pool peak hours; `eval-smoke` now covers both `diataxis` and `clean-code` grader tests, the snapshot exporter tests, and both zero-key mock evaluations; `eval-glm` runs only skills changed in a PR (all skills on `schedule`/`workflow_dispatch`), extends the permanent free-model allowlist guard across both skills, exports `runs/dogfood-snapshot.json`, and uploads it with HTML/Markdown/JSON reports for 14 days.
 - **agore-eval v0.3.1 Skill Lift** — `agore.yaml` upgrades `eval@0.2.1` to `eval@0.3.1` for AAIF L1 progressive-disclosure injection, native Skill Lift (vs Baseline) comparison tables, and `skill_activation_rate` reporting, plus the v0.3.1 fixes that exclude harness-installed skill files from workspace diffs and filter `evals/`, `tests/`, and dot directories from skill installation.
 - **agore-eval v0.2.1 serial pacing** — `agore.yaml` pins `eval@0.2.1`; `eval.glm.yaml` sets top-level `concurrency: 1`, model-level `rate_limit.min_interval_ms: 3000`, and `retry` (`max_attempts: 8`, 3s–60s backoff); `benchmark.yaml`'s checklist rubric now references the local `glm` model key so subjects and judge share one Gate, cooldown, retry policy, and disabled thinking; `eval.mock.yaml` defines an offline mock `glm` so the zero-key smoke run stays green; the GLM workflow job allows 35 minutes and drops the redundant `--concurrency 1` flag.
 
