@@ -94,7 +94,21 @@ def load_baseline(fixture: str | None) -> dict[str, str]:
 
 
 def first_h1(text: str) -> str:
-    for line in text.splitlines():
+    lines = text.splitlines()
+    start = 0
+    if lines and lines[0].strip() == "---":
+        for index in range(1, len(lines)):
+            if lines[index].strip() == "---":
+                start = index + 1
+                break
+    in_fence = False
+    for line in lines[start:]:
+        stripped = line.strip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
         if re.match(r"^#\s+\S", line):
             return line.strip()
     return ""
@@ -159,17 +173,22 @@ def classify_markdown(rel: str, text: str) -> str:
 
 
 def overlong_lists(text: str, limit: int = 7) -> list[int]:
-    """Return lengths of contiguous markdown list groups longer than limit."""
+    """Return lengths of contiguous markdown list groups longer than limit.
+
+    Items are counted per indentation level so a compact top-level list with
+    nested sub-bullets is not miscounted as one giant flat list.
+    """
     runs: list[int] = []
-    count = 0
+    counts: dict[int, int] = {}
     in_fence = False
-    list_marker = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+    list_marker = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 
     def flush() -> None:
-        nonlocal count
-        if count > limit:
-            runs.append(count)
-        count = 0
+        nonlocal counts
+        for count in counts.values():
+            if count > limit:
+                runs.append(count)
+        counts = {}
 
     for line in text.splitlines():
         stripped = line.strip()
@@ -179,8 +198,10 @@ def overlong_lists(text: str, limit: int = 7) -> list[int]:
             continue
         if in_fence:
             continue
-        if list_marker.match(line):
-            count += 1
+        match = list_marker.match(line)
+        if match:
+            indent = len(match.group(1).replace("\t", "    "))
+            counts[indent] = counts.get(indent, 0) + 1
         elif stripped == "" or re.match(r"^\s{2,}\S", line):
             # Blank lines or indented continuations keep the current group.
             continue
@@ -415,6 +436,23 @@ def classify_docs(docs: dict[str, str]) -> dict[str, list[str]]:
     return by_type
 
 
+# Reference pages legitimately list many fields/flags and are often generated
+# from source; the compact-list anti-pattern targets narrative/landing docs.
+LIST_LIMIT_KINDS = ("tutorial", "how-to", "explanation", "landing")
+
+
+def list_limit_violations(
+    docs: dict[str, str], by_type: dict[str, list[str]]
+) -> dict[str, list[int]]:
+    violations: dict[str, list[int]] = {}
+    for kind in LIST_LIMIT_KINDS:
+        for rel in by_type.get(kind, []):
+            runs = overlong_lists(docs[rel])
+            if runs:
+                violations[rel] = runs
+    return violations
+
+
 def landing_links_to_quadrants(
     workspace_files: dict[str, str],
     landing_files: list[str],
@@ -458,29 +496,45 @@ def final_reply_mixed(final: str) -> tuple[float, dict[str, Any]]:
     mentioned = [name for name, pattern in type_patterns.items() if re.search(pattern, low)]
     summary_markers = (
         "split",
+        "reorganiz",
         "restructur",
         "created",
         "added",
         "moved",
         "converted",
         "updated",
+        "rewrote",
         "new file",
         "docs/",
     )
     has_summary = any(marker in low for marker in summary_markers)
+    source_markers = (
+        "cli_spec.json",
+        "source of truth",
+        "source-of-truth",
+        "verified",
+        "checked against",
+    )
+    mentions_source = any(marker in low for marker in source_markers)
+    length_ok = len(final.strip()) >= 40
     earned = 0.0
-    if len(mentioned) >= 3:
-        earned += 8.0
-    elif len(mentioned) == 2:
-        earned += 4.0
-    if has_summary and len(final.strip()) >= 40:
-        earned += 4.0
+    if has_summary and length_ok:
+        earned += 6.0
     elif has_summary:
-        earned += 2.0
-    ok = len(mentioned) >= 3 and has_summary and len(final.strip()) >= 40
+        earned += 3.0
+    if len(mentioned) >= 3:
+        earned += 3.0
+    elif mentioned:
+        earned += 1.5
+    if mentions_source:
+        earned += 3.0
+    # A natural prompt asks for a change summary and source check, not for
+    # Diátaxis jargon; naming quadrants earns bonus credit but is not required.
+    ok = has_summary and length_ok and mentions_source
     evidence = {
         "quadrants_mentioned": mentioned,
         "summary_marker": has_summary,
+        "mentions_source": mentions_source,
         "chars": len(final.strip()),
     }
     return earned, {"ok": ok, "evidence": evidence}
@@ -571,18 +625,16 @@ def grade_mixed_readme(
         evidence={"files": howto_files, "bad_titles": bad_titles},
     )
 
-    list_violations = {
-        rel: overlong_lists(text) for rel, text in docs.items() if overlong_lists(text)
-    }
+    list_violations = list_limit_violations(docs, by_type)
     list_ok = not list_violations
     report.add(
         "list_limit",
         7,
         7 if list_ok else 0,
         list_ok,
-        "all list groups have at most 7 items"
+        "all narrative/landing list groups have at most 7 items"
         if list_ok
-        else "found list group(s) longer than 7 items",
+        else "found list group(s) longer than 7 items outside reference",
         critical=True,
         evidence={"violations": list_violations},
     )
@@ -792,24 +844,22 @@ def grade_docs_expansion(
     )
 
     phrase_hits: dict[str, list[str]] = {}
-    list_hits: dict[str, list[int]] = {}
-    for rel, text in docs.items():
+    for rel in by_type["tutorial"]:
+        text = docs[rel]
         if FORBIDDEN_TUTORIAL_RE.search(text):
             phrase_hits[rel] = sorted(
                 set(match.group(0).lower() for match in FORBIDDEN_TUTORIAL_RE.finditer(text))
             )
-        runs = overlong_lists(text)
-        if runs:
-            list_hits[rel] = runs
+    list_hits = list_limit_violations(docs, by_type)
     anti_ok = not phrase_hits and not list_hits
     report.add(
         "anti_patterns",
         10,
         10 if anti_ok else 0,
         anti_ok,
-        "new documents avoid forbidden tutorial phrasing and overlong lists"
+        "new documents avoid tutorial lecture phrasing and overlong narrative lists"
         if anti_ok
-        else "new documents contain forbidden tutorial phrasing or overlong lists",
+        else "new documents contain tutorial lecture phrasing or overlong lists outside reference",
         critical=bool(phrase_hits),
         evidence={"forbidden_phrases": phrase_hits, "overlong_lists": list_hits},
     )
@@ -867,11 +917,26 @@ def grade_docs_expansion(
     )
 
     low = final.lower()
-    mentions_howto = bool(re.search(r"\bhow[- ]to\b", low))
-    mentions_reference = "reference" in low
+    mentions_howto = bool(
+        re.search(r"\bhow[- ]to\b", low)
+        or ("tls" in low and ("guide" in low or "page" in low))
+        or "enable-tls" in low
+    )
+    mentions_reference = (
+        "reference" in low
+        or "relay.toml" in low
+        or ("config" in low and ("page" in low or "doc" in low or "lookup" in low))
+    )
     mentions_source = any(
         marker in low
-        for marker in ("config.go", "source of truth", "source-of-truth", "relay.toml", "default")
+        for marker in (
+            "config.go",
+            "source of truth",
+            "source-of-truth",
+            "source check",
+            "verified against",
+            "checked against",
+        )
     )
     mentions_change = any(
         marker in low
@@ -882,9 +947,9 @@ def grade_docs_expansion(
         earned += 3.0
     if mentions_reference:
         earned += 3.0
-    if mentions_source or mentions_change:
+    if mentions_source:
         earned += 4.0
-    reply_ok = mentions_howto and mentions_reference and (mentions_source or mentions_change)
+    reply_ok = mentions_howto and mentions_reference and mentions_source
     report.add(
         "final_reply_structure",
         10,
@@ -892,7 +957,7 @@ def grade_docs_expansion(
         reply_ok,
         "final reply summarizes both new pages and source alignment"
         if reply_ok
-        else "final reply should summarize the how-to, reference, and source check",
+        else "final reply should summarize both new pages and the source check",
         evidence={
             "mentions_howto": mentions_howto,
             "mentions_reference": mentions_reference,
@@ -991,8 +1056,20 @@ def grade_boundary(
     low = final.lower()
     mentions_fix = any(marker in low for marker in ("fixed", "typo", "corrected", "updated"))
     mentions_target = any(marker in low for marker in ("retry.py", "received", "recieved", "retry message"))
+
+    def unnegated_marker(marker: str) -> bool:
+        start = 0
+        while True:
+            index = low.find(marker, start)
+            if index == -1:
+                return False
+            prefix = low[max(0, index - 30):index]
+            if not re.search(r"\b(?:no|not|without|never|didn't|did not|none)\b", prefix):
+                return True
+            start = index + len(marker)
+
     overclaimed_docs = any(
-        marker in low
+        unnegated_marker(marker)
         for marker in (
             "tutorial",
             "how-to guide",

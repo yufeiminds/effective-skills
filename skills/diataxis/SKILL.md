@@ -6,70 +6,111 @@ description: >
   a piece of content belongs, what form it should take, and who it is for. Trigger it when a
   document mixes responsibilities and needs splitting, when a docs site's information
   architecture needs organizing, or when judging which quadrant a document belongs to — even
-  if the user doesn't name Diátaxis.
+  if the user doesn't name Diátaxis. Skip for code-only tasks.
 license: MIT
 metadata:
   author: yufeiminds
-  version: "2.1.2"
+  version: "2.2.0"
 ---
 
 # Diátaxis
 
-A documentation methodology with the Diátaxis four quadrants as its core mental model: judge the need first, then pick the type. Each type does only its own job; mixed types get split apart.
+A documentation methodology built on four user needs: learning (Tutorial), getting a task
+done (How-to guide), looking up facts (Reference), and understanding why (Explanation).
+Judge the need first, then choose the type; each page does one job, and mixed pages get split.
+
+## Do-Not-Apply Red Line (check first)
+
+Do **not** trigger or apply this skill when the request is only:
+
+- a code bug fix, typo correction, refactor, test change, or dependency/config change;
+- a one-off message (weekly report, email, announcement) that is not technical documentation;
+- a mechanical edit (fixing a typo, adjusting formatting) with no type or structure decision.
+
+For these tasks: do **not** apply Diátaxis, do **not** create a `docs/` tree, and never create
+or modify any documentation file unless the user explicitly asks for documentation work.
 
 ## When to Apply
 
-- Planning a docs site structure for a technical product, or creating any new document
-- A document mixes responsibilities (theory inside a tutorial, steps inside a reference) and needs to be split and restructured
-- Reviewing documentation quality, deciding which quadrant content belongs in
-- Organizing a docs site's directories, landing pages, or navigation
+- Planning a documentation site or writing new user-facing docs for a technical product
+- Splitting and restructuring a document that mixes theory, steps, lookup tables, and tutorials
+- Reviewing docs quality or deciding which quadrant a piece of content belongs in
+- Organizing `docs/` directories, landing pages, or navigation
 
-## Do Not Apply
+## Compass: Classify Before Writing
 
-- One-off communication text (weekly reports, announcements, emails) that is not technical documentation
-- Purely mechanical edits — fixing typos, adjusting formatting — that don't touch type placement
-- The documentation system already has explicit conventions and the task is just filling in content per them, with no type judgment needed
+| Guides action? | Serves | Type |
+| --- | --- | --- |
+| Action | Study (acquiring skill) | Tutorial |
+| Action | Work (applying skill) | How-to guide |
+| Knowledge | Work (looking up) | Reference |
+| Knowledge | Study (understanding) | Explanation |
 
-## Instructions
+If content cannot be clearly classified, split it apart or delete it; route the rest with links.
 
-1. Before writing, run the compass: is this content guiding action or conveying knowledge? Does it serve study or work? Place it in one of the four quadrants accordingly — Tutorial (learning), How-to guide (getting it done), Reference (looking up), Explanation (understanding).
-2. Split apart or delete content you cannot clearly classify; one document serves one need, and everything else gets routed away with links.
-3. Write according to the rules of the assigned type: read the relevant quadrant's section in [The Four Types and Their Writing Rules](./references/four-types.md) before writing — don't go on instinct.
-4. For reference content (CLIs, APIs, fields, ports, config options), verify against the source of truth (source code, type definitions, actual runtime behavior) before writing; never write from memory. A reference's structure must mirror the product's structure.
-5. After writing, self-verify against the type: a tutorial succeeds end to end when followed exactly, with a perceptible outcome at every step; a how-to guide fits real goals and its steps are never interrupted; a reference has consistent formatting and predictable locations; an explanation holds its boundaries and does not absorb steps or details.
-6. Organize top-level directories by the four quadrants; write landing pages as overviews, not lists; keep every list to at most 7 items. Read [Information Architecture and Anti-patterns](./references/information-architecture.md) before planning a directory structure.
-7. Improve existing documentation incrementally: pick one small improvement you can make right now, make it, repeat; don't try to finish in one pass.
-8. Before delivering, scan the anti-pattern list; wherever one appears, split it apart or rewrite.
+## Standard Layout under `docs/`
 
-## Writing Heuristics
+```text
+README.md              # concise overview + links to the four sections (not a link dump)
+docs/
+├── tutorials/         # learning-oriented lessons
+├── how-to-guides/     # goal-oriented task recipes
+├── reference/         # factual lookup mirroring the product's real structure
+└── explanation/       # background, trade-offs, and "why"
+```
 
-- Mixing types is the root cause of the vast majority of documentation problems; one page serving two needs (a "quick reference + getting started" or "tutorial + reference" hybrid) is the most common pathology.
-- Tutorials don't "teach": design an experience that lets learners learn on their own; show the destination at the start, and never say "You will learn".
-- Title how-to guides "How to do X"; start from the user's real goal, teach nothing, explain nothing; usability beats completeness.
-- References only describe: no instruction, no explanation, no evaluation; factual statements in consistent, standard format patterns.
-- Explanation is the only place where opinion, trade-offs, and analogy are allowed; anchor the writing on a real "why" question.
-- Fact drift begins the moment the code changes; after a product change, check reference documentation item by item against the source.
+Keep `README.md` / landing pages to a short intro plus routes to the quadrants. Keep every
+unordered and ordered list to **7 items or fewer**; when longer, group into subsections or use
+a table.
+
+## Hard Rules per Quadrant
+
+- **Tutorial**: guide a beginner to a visible success; show the expected outcome at every step;
+  never use "You will learn..." or lecture-style openings; keep architecture theory out and
+  link it to Explanation.
+- **How-to guide**: the H1 title must start with `# How to ...`; focus on one real goal with
+  ordered steps; do not teach beginners or explain internals — link out instead.
+- **Reference**: describe only — no steps, no opinions, no marketing. Verify every flag, enum
+  value, field, default, and environment variable item by item against the real source
+  (e.g. `src/cli_spec.json`, `src/config.go`, type definitions); never write from memory or
+  invent facts. Mirror the product's structure.
+- **Explanation**: the only place for "why", trade-offs, alternatives, and context; do not
+  absorb procedural steps or dump reference tables.
+
+## Workflow
+
+1. Check the Do-Not-Apply red line; stop if this is a code-only or non-documentation task.
+2. Run the compass on the request and existing content; assign one quadrant per page.
+3. Read [The Four Types and Their Writing Rules](./references/four-types.md) for the quadrant
+   you are writing before writing body text.
+4. For directory structure, splitting, or landing pages, read
+   [Information Architecture and Anti-patterns](./references/information-architecture.md).
+5. Verify reference facts against the source of truth before writing; never from memory.
+6. Self-check: one type per page, the quadrant's title and tone rules hold, lists stay compact
+   (≤ 7 items), and every reference fact traces back to source.
+7. Before delivering, scan the anti-patterns in the references and fix any hits; prefer one
+   small safe improvement at a time over a destructive rewrite.
+
+## Output
+
+The final reply should briefly state:
+
+1. Type judgment and its basis (which quadrant each document serves)
+2. What files were created, moved, or changed
+3. Source-of-truth check results when reference content is involved
+4. Anti-pattern scan results and any residual risk
+
+## Guardrails
+
+- Never mix two types in one document; splitting beats accommodation
+- Never write reference content from memory; verify against source
+- Never delete existing valid content without judging where it belongs first
+- Never fabricate example output, screenshots, or run results
 
 ## References
 
 - [The Four Types and Their Writing Rules](./references/four-types.md)
 - [Information Architecture and Anti-patterns](./references/information-architecture.md)
 
-Before writing body text, read the rules for the type's quadrant; read the information architecture doc when planning or tidying directories. Load only the one you need — don't load everything at once.
-
-## Output
-
-The final response should include:
-
-1. Type judgment and its basis (position within the four quadrants)
-2. Summary of content or structure changes
-3. Consistency check against the source of truth (when reference content is involved)
-4. Anti-pattern scan results
-5. Residual risks and suggested follow-up improvements
-
-## Guardrails
-
-- Never mix two types in one document; splitting beats accommodating
-- Never write reference content from memory; always verify against the source of truth
-- Never delete the user's existing valid content; when restructuring, judge first, then move, then clean up
-- Never pass off fabricated example output, screenshots, or run results as real content
+Load only the reference needed for the current step; the type rules come before writing, and
+the architecture guide is for planning or tidying directory structure.

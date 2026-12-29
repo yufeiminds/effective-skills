@@ -178,8 +178,9 @@ benchmark:
     - id: mixed-readme-smoke
       workspace: fixtures/mixed-readme
       input: |
-        Split README.md into Diátaxis four-quadrant docs under docs/, turn
-        README.md into a concise landing page, verify CLI facts against
+        README.md mixes onboarding, troubleshooting, CLI lookup facts, and design
+        background into one page. Reorganize it into focused docs under docs/,
+        turn README.md into a concise entry point, verify every CLI fact against
         src/cli_spec.json, and summarize the result.
       tags:
         - mixed-readme

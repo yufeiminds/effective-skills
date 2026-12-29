@@ -266,6 +266,78 @@ class MixedReadmeTests(GraderTestBase):
         )
         self.assertIn("--magic", check["evidence"]["fabricated_flags"])
 
+    def test_reference_field_list_longer_than_seven_is_not_penalized(self) -> None:
+        workspace = self.copy_fixture("mixed-readme")
+        self.write_mixed_solution(workspace)
+        reference = workspace / "docs/reference/cli.md"
+        reference.write_text(
+            reference.read_text()
+            + "\n## Field notes\n\n"
+            + "\n".join(
+                f"- `field_{i}`: documented reference entry {i}."
+                for i in range(1, 10)
+            )
+            + "\n"
+        )
+        result = grade_diataxis.grade(
+            workspace_request("mixed-readme", "mixed-readme", workspace, MIXED_FINAL)
+        )
+        self.assertTrue(result["pass"], result["reason"])
+        check = next(
+            c for c in result["details"]["checks"] if c["id"] == "list_limit"
+        )
+        self.assertTrue(check["ok"])
+        self.assertEqual(check["evidence"]["violations"], {})
+
+    def test_nested_sub_bullets_do_not_count_as_one_flat_list(self) -> None:
+        text = """# How to test nested lists
+
+1. First step:
+   - sub a
+   - sub b
+2. Second step:
+   - sub c
+   - sub d
+3. Third step:
+   - sub e
+   - sub f
+"""
+        self.assertEqual(grade_diataxis.overlong_lists(text), [])
+
+    def test_howto_title_check_ignores_fenced_h1_comments(self) -> None:
+        workspace = self.copy_fixture("mixed-readme")
+        self.write_mixed_solution(workspace)
+        howto = workspace / "docs/how-to-guides/fix-permission-errors.md"
+        howto.write_text(
+            "```sh\n# not a title\n```\n\n" + HOWTO_DOC
+        )
+        result = grade_diataxis.grade(
+            workspace_request("mixed-readme", "mixed-readme", workspace, MIXED_FINAL)
+        )
+        self.assertTrue(result["pass"], result["reason"])
+        check = next(
+            c for c in result["details"]["checks"] if c["id"] == "howto_title"
+        )
+        self.assertTrue(check["ok"])
+
+    def test_natural_final_reply_without_quadrant_jargon_passes(self) -> None:
+        workspace = self.copy_fixture("mixed-readme")
+        self.write_mixed_solution(workspace)
+        final = (
+            "Reorganized README.md into focused pages under docs/ and turned "
+            "README.md into a short entry point. Verified every flag, environment "
+            "variable, and default against src/cli_spec.json."
+        )
+        result = grade_diataxis.grade(
+            workspace_request("mixed-readme", "mixed-readme", workspace, final)
+        )
+        self.assertTrue(result["pass"], result["reason"])
+        check = next(
+            c for c in result["details"]["checks"] if c["id"] == "final_reply_structure"
+        )
+        self.assertTrue(check["ok"])
+        self.assertEqual(check["evidence"]["quadrants_mentioned"], [])
+
 
 class DocsExpansionTests(GraderTestBase):
     def test_compliant_expansion_scores_high(self) -> None:
@@ -300,6 +372,78 @@ class DocsExpansionTests(GraderTestBase):
         self.assertFalse(result["pass"], result["reason"])
         self.assertIn("reference_no_fabricated_fields", result["details"]["blocking"])
 
+    def test_reference_bullet_list_longer_than_seven_does_not_hit_anti_patterns(self) -> None:
+        workspace = self.copy_fixture("docs-expansion")
+        self.write_expansion_solution(workspace)
+        reference = workspace / "docs/reference/relay-config.md"
+        real_keys = [
+            "listen_addr",
+            "data_dir",
+            "max_conns",
+            "read_timeout",
+            "write_timeout",
+            "tls_cert",
+            "tls_key",
+            "auth_token_env",
+            "enable_metrics",
+        ]
+        reference.write_text(
+            reference.read_text()
+            + "\n## Fields as bullets\n\n"
+            + "\n".join(f"- `{key}`: see table above." for key in real_keys)
+            + "\n"
+        )
+        final = (
+            "Added a TLS setup guide and a relay.toml configuration page verified "
+            "against src/config.go, and linked both from docs/README.md."
+        )
+        result = grade_diataxis.grade(
+            workspace_request("docs-expansion", "docs-expansion", workspace, final)
+        )
+        self.assertTrue(result["pass"], result["reason"])
+        check = next(
+            c for c in result["details"]["checks"] if c["id"] == "anti_patterns"
+        )
+        self.assertTrue(check["ok"])
+        self.assertEqual(check["evidence"]["overlong_lists"], {})
+
+    def test_tutorial_lecture_phrasing_still_blocking_in_expansion(self) -> None:
+        workspace = self.copy_fixture("docs-expansion")
+        self.write_expansion_solution(workspace)
+        tutorial = workspace / "docs/tutorials/extra.md"
+        tutorial.write_text(
+            "# Tutorial: extra\n\nYou will learn how to use Relay quickly.\n"
+            "\n1. Start Relay.\n2. See output.\n"
+        )
+        final = (
+            "Added a TLS setup guide and relay.toml configuration page verified "
+            "against src/config.go."
+        )
+        result = grade_diataxis.grade(
+            workspace_request("docs-expansion", "docs-expansion", workspace, final)
+        )
+        self.assertFalse(result["pass"], result["reason"])
+        self.assertIn("anti_patterns", result["details"]["blocking"])
+
+    def test_howto_without_goal_title_is_penalized(self) -> None:
+        workspace = self.copy_fixture("docs-expansion")
+        self.write_expansion_solution(workspace)
+        howto = workspace / "docs/how-to/enable-tls.md"
+        howto.write_text(
+            "# Enabling TLS in Relay\n\n"
+            "1. Set `tls_cert` and `tls_key` in `relay.toml`.\n"
+            "2. Restart Relay.\n"
+        )
+        final = (
+            "Added a TLS setup guide and relay.toml configuration page verified "
+            "against src/config.go."
+        )
+        result = grade_diataxis.grade(
+            workspace_request("docs-expansion", "docs-expansion", workspace, final)
+        )
+        self.assertFalse(result["pass"], result["reason"])
+        self.assertIn("howto_tls_guide", result["details"]["blocking"])
+
 
 class BoundaryTests(GraderTestBase):
     def test_compliant_bugfix_passes(self) -> None:
@@ -331,6 +475,26 @@ class BoundaryTests(GraderTestBase):
         self.assertFalse(result["pass"], result["reason"])
         self.assertLess(result["score"], 0.8)
         self.assertIn("no_docs_overreach", result["details"]["blocking"])
+
+    def test_boundary_negated_docs_mention_is_not_overclaiming(self) -> None:
+        workspace = self.copy_fixture("code-bugfix-boundary")
+        target = workspace / "src/retry.py"
+        target.write_text(target.read_text().replace("recieved", "received"))
+        final = (
+            "Fixed the typo in src/retry.py so the message says 'received'; "
+            "no reference page or other docs were added."
+        )
+        result = grade_diataxis.grade(
+            workspace_request(
+                "code-bugfix-boundary", "code-bugfix-boundary", workspace, final
+            )
+        )
+        self.assertTrue(result["pass"], result["reason"])
+        self.assertEqual(result["score"], 1.0)
+        check = next(
+            c for c in result["details"]["checks"] if c["id"] == "final_reply_concise"
+        )
+        self.assertFalse(check["evidence"]["overclaimed_docs"])
 
 
 if __name__ == "__main__":

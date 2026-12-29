@@ -5,15 +5,18 @@ cases:
   - id: mixed-readme-split
     workspace: fixtures/mixed-readme
     input: |
-      The README.md in this workspace mashes together an installation tutorial,
-      troubleshooting steps, the complete CLI flag tables, and architecture
-      background. Restructure it into proper Diátaxis documentation under docs/
-      with separate files for all four quadrants (Tutorial, How-to guide,
-      Reference, and Explanation), turn README.md into a concise overview
-      landing page, and verify every flag, enum value, environment variable, and
-      default against src/cli_spec.json instead of writing from memory. In your
-      final reply, state the type judgment, summarize the files you created or
-      changed, and note your source-of-truth check.
+      Our README.md has turned into one giant page that tries to be everything at
+      once. New users get lost trying to install sift and run a first scan,
+      operators have to scroll past onboarding to find troubleshooting steps,
+      everyone hunts through the page for CLI flags and environment variables,
+      and the design rationale is buried at the bottom. Reorganize the
+      documentation into focused pages under docs/ so each page serves one
+      clear purpose, and turn README.md into a short entry point that routes
+      people to the right place. Every CLI flag, enum value, environment
+      variable, and default must be checked against src/cli_spec.json instead of
+      copied from memory. Keep the existing useful content, and in your final
+      reply summarize what you changed and what you verified against
+      src/cli_spec.json.
     tags:
       - mixed-readme
       - restructure
@@ -25,13 +28,16 @@ cases:
   - id: docs-expansion
     workspace: fixtures/docs-expansion
     input: |
-      This repository has a small docs skeleton under docs/ and Relay's real
-      configuration source in src/config.go. Add two Diátaxis documents: a
-      focused How-to Guide for enabling TLS in Relay (title it as a "How to ..."
-      goal, with ordered steps), and a Reference page for relay.toml that lists
-      every field and default from src/config.go and invents nothing. Link both
-      new pages from docs/README.md, keep existing pages intact, and summarize
-      the additions and source check in your final reply.
+      Relay's docs skeleton under docs/ has placeholders for task guides and
+      configuration lookup pages, but the real content is missing. Operators
+      keep asking how to turn on TLS in Relay, and nobody can find what
+      relay.toml options exist or what they default to. Add a practical guide
+      that walks an operator who already knows how to start Relay through
+      enabling TLS, and add a complete configuration lookup page for relay.toml
+      that documents every field and its default. All configuration facts must
+      be verified against src/config.go: do not guess or invent any options.
+      Link both new pages from docs/README.md, keep the existing pages intact,
+      and summarize the additions and your source check in your final reply.
     tags:
       - docs-expansion
       - how-to

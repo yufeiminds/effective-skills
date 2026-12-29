@@ -69,6 +69,18 @@ jobs:
       - name: Run zero-key mock evaluation
         run: agore eval eval skills/diataxis/evals/eval.mock.yaml --out runs --quiet
 
+      - name: Upload evaluation reports
+        if: ${{ always() && hashFiles('runs/**/report.html', 'runs/**/summary.json', 'runs/**/report.md') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: diataxis-eval-smoke-reports
+          path: |
+            runs/**/report.html
+            runs/**/summary.json
+            runs/**/report.md
+          retention-days: 14
+          if-no-files-found: ignore
+
   eval-glm:
     if: >-
       ${{
@@ -198,6 +210,18 @@ jobs:
         env:
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
         run: agore eval eval skills/diataxis/evals/eval.glm.yaml --out runs --quiet --github-step-summary
+
+      - name: Upload evaluation reports
+        if: ${{ always() && hashFiles('runs/**/report.html', 'runs/**/summary.json', 'runs/**/report.md') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: diataxis-eval-glm-reports
+          path: |
+            runs/**/report.html
+            runs/**/summary.json
+            runs/**/report.md
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Comment evaluation results on PR
         if: >-
