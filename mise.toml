@@ -19,12 +19,22 @@ description = "Lint all skills strictly with agore-skill"
 run = "agore skill lint --strict"
 
 [tasks."agore:eval:mock"]
-description = "Run the zero-key diataxis agore-eval smoke suite"
+description = "Run the zero-key diataxis and clean-code agore-eval smoke suites"
 run = [
   "agore eval inspect skills/diataxis/evals/eval.mock.yaml",
   "agore eval eval skills/diataxis/evals/eval.mock.yaml --out runs --quiet",
+  "agore eval inspect skills/clean-code/evals/eval.mock.yaml",
+  "agore eval eval skills/clean-code/evals/eval.mock.yaml --out runs --quiet",
 ]
 
 [tasks."test:eval:diataxis"]
 description = "Run the deterministic diataxis grader unit tests"
 run = "python3 -m unittest discover -s skills/diataxis/evals/scripts -p 'test_*.py' -v"
+
+[tasks."test:eval:clean-code"]
+description = "Run the deterministic clean-code grader unit tests"
+run = "python3 -m unittest discover -s skills/clean-code/evals/scripts -p 'test_*.py' -v"
+
+[tasks."test:scripts"]
+description = "Run repository script unit tests"
+run = "python3 -m unittest discover -s scripts -p 'test_*.py' -v"

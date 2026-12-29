@@ -1,0 +1,125 @@
+# Zero-key CI smoke evaluation. The mock model performs scripted write_file
+# and shell calls so the full chain (workspace fixture -> builtin agent ->
+# deterministic command scorer) runs without any API key. The inline
+# single-case benchmark keeps the smoke path fast and deterministic;
+# benchmark.yaml carries the three real cases.
+name: clean-code-smoke
+version: "1"
+description: Zero-key smoke test for the Clean Code workspace fixture, mock agent, and deterministic command scorer.
+trials: 1
+agents:
+  solver:
+    driver: builtin
+    tools: [read_file, write_file, list_dir, shell]
+    limits:
+      max_steps: 12
+models:
+  # Named target for benchmark.yaml's `llm_judge` (`model: glm`). Offline this
+  # resolves to a mock endpoint with no API key, so the judge is skipped rather
+  # than erroring while the deterministic grader still exercises the full run.
+  glm:
+    protocol: mock
+    script:
+      - text: "{}"
+  mock:
+    protocol: mock
+    script:
+      - tool: write_file
+        args:
+          path: app/formatting.py
+          content: |
+            """Shared date and money formatting."""
+
+            from datetime import date
+
+
+            def format_date(value: date) -> str:
+                return value.strftime("%Y-%m-%d")
+
+
+            def format_amount(value: float) -> str:
+                return f"${value:,.2f}"
+      - tool: write_file
+        args:
+          path: app/invoice.py
+          content: |
+            """Invoice line helpers."""
+
+            from .formatting import format_amount, format_date
+
+
+            def build_invoice_line(item: str, amount: float, when) -> str:
+                return f"{format_date(when)} | {item} | {format_amount(amount)}"
+      - tool: write_file
+        args:
+          path: app/report.py
+          content: |
+            """Invoice report rendering."""
+
+
+            def render_summary(lines: list[str]) -> str:
+                return "\n".join(list(lines) + [f"total lines: {len(lines)}"])
+      - tool: write_file
+        args:
+          path: app/shipping.py
+          content: |
+            """Shipping line formatting."""
+
+            from .formatting import format_amount, format_date
+
+
+            def format_shipping_line(carrier: str, amount: float, when) -> str:
+                return f"{format_date(when)} | {carrier} | {format_amount(amount)}"
+      - tool: write_file
+        args:
+          path: app/__init__.py
+          content: |
+            """Public package exports for invoice-kit."""
+
+            from .formatting import format_amount, format_date
+            from .invoice import build_invoice_line
+            from .report import render_summary
+            from .shipping import format_shipping_line
+
+            __all__ = [
+                "format_amount",
+                "format_date",
+                "build_invoice_line",
+                "format_shipping_line",
+                "render_summary",
+            ]
+      - tool: shell
+        args:
+          command: "rm -f app/formatters.py app/wrappers.py app/passthrough.py app/legacy.py"
+      - text: "Refactored formatting into one shared module, removed the forwarding wrappers and compatibility shells, and narrowed app exports to the documented API. Ran the unittest suite and all tests passed."
+benchmark:
+  name: clean-code-smoke
+  version: "1"
+  cases:
+    - id: shallow-wrappers-smoke
+      workspace: fixtures/shallow-wrappers-and-duplication
+      input: |
+        Date and money formatting code is copied into several modules, a few
+        files only forward calls, and the package exports almost every internal
+        helper. Tidy the package structure so formatting has one clear home,
+        remove unnecessary indirection, expose only the public API in README.md,
+        keep behavior unchanged, and run the tests.
+      tags:
+        - shallow-wrappers
+        - smoke
+      metadata:
+        mode: shallow-wrappers
+        fixture: shallow-wrappers-and-duplication
+  scorers:
+    - id: deterministic-grade
+      ref: command
+      args:
+        command: ["python3", "scripts/grade_clean_code.py"]
+  metrics:
+    - pass_rate
+    - mean_score
+    - latency_ms
+    - scorer.deterministic-grade
+base:
+  agent: solver
+  model: mock

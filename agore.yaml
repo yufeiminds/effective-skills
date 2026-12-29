@@ -7,7 +7,7 @@ project:
 workspace:
   base: main
 
-plugins: [skill@0.4, eval@0.3.1]
+plugins: [skill@0.4, eval@0.4.0]
 
 skill:
   paths:
