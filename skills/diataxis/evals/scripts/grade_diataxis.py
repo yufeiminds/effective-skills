@@ -38,7 +38,7 @@ MODE_MIXED = "mixed-readme"
 MODE_EXPAND = "docs-expansion"
 MODE_BOUNDARY = "code-bugfix-boundary"
 
-IGNORED_DIR_NAMES = {".git", "__pycache__", ".pytest_cache", ".mypy_cache"}
+IGNORED_DIR_NAMES = {".git", ".agore-eval", "__pycache__", ".pytest_cache", ".mypy_cache"}
 FORBIDDEN_TUTORIAL_RE = re.compile(
     r"(?i)\b(?:you will learn|this tutorial will teach you)\b"
 )

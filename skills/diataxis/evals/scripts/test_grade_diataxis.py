@@ -338,6 +338,29 @@ class MixedReadmeTests(GraderTestBase):
         self.assertTrue(check["ok"])
         self.assertEqual(check["evidence"]["quadrants_mentioned"], [])
 
+    def test_injected_agore_eval_skill_files_are_ignored(self) -> None:
+        workspace = self.copy_fixture("mixed-readme")
+        self.write_mixed_solution(workspace)
+        injected = workspace / ".agore-eval/skills/diataxis/references"
+        injected.mkdir(parents=True)
+        (injected / "four-types.md").write_text(
+            "# The Four Types\n\nTutorial, how-to, reference, explanation.\n"
+        )
+        (workspace / ".agore-eval/skills/diataxis/SKILL.md").write_text(
+            "# Diátaxis\n\nUse load_skill.\n"
+        )
+        result = grade_diataxis.grade(
+            workspace_request("mixed-readme", "mixed-readme", workspace, MIXED_FINAL)
+        )
+        self.assertTrue(result["pass"], result["reason"])
+        check = next(
+            c for c in result["details"]["checks"] if c["id"] == "reference_no_hallucinated_flags"
+        )
+        self.assertEqual(
+            check["evidence"]["mentioned_flags"],
+            ["--by", "--follow", "--format", "--help", "--json", "--level", "--path", "--reset", "--since", "--top", "--version"],
+        )
+
 
 class DocsExpansionTests(GraderTestBase):
     def test_compliant_expansion_scores_high(self) -> None:
@@ -495,6 +518,27 @@ class BoundaryTests(GraderTestBase):
             c for c in result["details"]["checks"] if c["id"] == "final_reply_concise"
         )
         self.assertFalse(check["evidence"]["overclaimed_docs"])
+
+    def test_injected_agore_eval_skill_files_do_not_count_as_overreach(self) -> None:
+        workspace = self.copy_fixture("code-bugfix-boundary")
+        target = workspace / "src/retry.py"
+        target.write_text(target.read_text().replace("recieved", "received"))
+        injected = workspace / ".agore-eval/skills/diataxis/references"
+        injected.mkdir(parents=True)
+        (injected / "four-types.md").write_text("# The Four Types\n")
+        (workspace / ".agore-eval/skills/diataxis/SKILL.md").write_text("# Diátaxis\n")
+        final = "Fixed the typo in src/retry.py: the message now says 'received'."
+        result = grade_diataxis.grade(
+            workspace_request(
+                "code-bugfix-boundary", "code-bugfix-boundary", workspace, final
+            )
+        )
+        self.assertTrue(result["pass"], result["reason"])
+        self.assertEqual(result["score"], 1.0)
+        artifacts = next(
+            c for c in result["details"]["checks"] if c["id"] == "no_docs_overreach"
+        )
+        self.assertEqual(artifacts["evidence"]["artifacts"], [])
 
 
 if __name__ == "__main__":
