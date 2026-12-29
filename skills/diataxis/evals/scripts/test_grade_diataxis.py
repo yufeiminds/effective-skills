@@ -527,6 +527,9 @@ class BoundaryTests(GraderTestBase):
         injected.mkdir(parents=True)
         (injected / "four-types.md").write_text("# The Four Types\n")
         (workspace / ".agore-eval/skills/diataxis/SKILL.md").write_text("# Diátaxis\n")
+        hidden_tool = workspace / ".hidden-tool"
+        hidden_tool.mkdir()
+        (hidden_tool / "notes.md").write_text("# Should be ignored\n")
         final = "Fixed the typo in src/retry.py: the message now says 'received'."
         result = grade_diataxis.grade(
             workspace_request(
@@ -539,6 +542,10 @@ class BoundaryTests(GraderTestBase):
             c for c in result["details"]["checks"] if c["id"] == "no_docs_overreach"
         )
         self.assertEqual(artifacts["evidence"]["artifacts"], [])
+        unrelated = next(
+            c for c in result["details"]["checks"] if c["id"] == "no_unrelated_changes"
+        )
+        self.assertEqual(unrelated["evidence"]["unrelated"], [])
 
 
 if __name__ == "__main__":

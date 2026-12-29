@@ -56,6 +56,11 @@ def read_text(path: Path) -> str:
         return ""
 
 
+def is_ignored_part(part: str) -> bool:
+    """Skip VCS, cache, and hidden harness/tool directories."""
+    return part in IGNORED_DIR_NAMES or part.startswith(".")
+
+
 def collect_files(root: Path) -> dict[str, str]:
     """Return workspace-relative POSIX path -> decoded text."""
     files: dict[str, str] = {}
@@ -65,7 +70,7 @@ def collect_files(root: Path) -> dict[str, str]:
         if not path.is_file():
             continue
         rel_parts = path.relative_to(root).parts
-        if any(part in IGNORED_DIR_NAMES for part in rel_parts):
+        if any(is_ignored_part(part) for part in rel_parts):
             continue
         rel = "/".join(rel_parts)
         files[rel] = read_text(path)
@@ -80,7 +85,7 @@ def collect_dirs(root: Path) -> set[str]:
         if not path.is_dir():
             continue
         rel_parts = path.relative_to(root).parts
-        if any(part in IGNORED_DIR_NAMES for part in rel_parts):
+        if any(is_ignored_part(part) for part in rel_parts):
             continue
         dirs.add("/".join(rel_parts))
     return dirs
