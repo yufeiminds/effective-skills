@@ -7,6 +7,7 @@ Skills follow semver in their `metadata.version`; format adapted from [Keep a Ch
 
 ### Added
 
+- **agore-eval v0.3.0 Skill Lift** — `agore.yaml` upgrades `eval@0.2.1` to `eval@0.3.0` for AAIF L1 progressive-disclosure injection, native Skill Lift (vs Baseline) comparison tables, and `skill_activation_rate` reporting.
 - **agore-eval v0.2.1 serial pacing** — `agore.yaml` pins `eval@0.2.1`; `eval.glm.yaml` sets top-level `concurrency: 1`, model-level `rate_limit.min_interval_ms: 3000`, and `retry` (`max_attempts: 8`, 3s–60s backoff); `benchmark.yaml`'s checklist rubric now references the local `glm` model key so subjects and judge share one Gate, cooldown, retry policy, and disabled thinking; `eval.mock.yaml` defines an offline mock `glm` so the zero-key smoke run stays green; the GLM workflow job allows 35 minutes and drops the redundant `--concurrency 1` flag.
 
 - **Agore governance** — root `agore.yaml` declares plugins (`skill@0.4`, `eval@0.2.1`), skill discovery under `skills/*` with eval/test exclusions, strict lint budgets with a 120-token global description ceiling plus a `diataxis` per-skill override at 140, and the GitHub release publisher.
