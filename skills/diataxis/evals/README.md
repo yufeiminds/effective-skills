@@ -14,7 +14,8 @@ evaluation asset for this skill.
   compliant fixture solution so the workspace, builtin agent, and deterministic
   command scorer run end to end without any API key.
 - `eval.glm.yaml` — A/B benchmark (`matrix.skill: [none, diataxis]`) against
-  the free-tier `models.dev:zhipuai/glm-4.7-flash` model.
+  the free-tier `models.dev:zhipuai/glm-4.7-flash` model with pinned serial
+  execution, 3s request pacing, shared rubric-judge gate, and long 429 retry.
 - `fixtures/` — small source-backed workspaces; `src/cli_spec.json` and
   `src/config.go` are the source of truth for reference accuracy checks.
 - `scripts/grade_diataxis.py` — deterministic anti-hallucination command
@@ -30,5 +31,5 @@ agore eval inspect skills/diataxis/evals/eval.mock.yaml
 agore eval eval skills/diataxis/evals/eval.mock.yaml --out runs --quiet
 
 # Local GLM free-tier A/B run (needs ZHIPU_API_KEY):
-ZHIPU_API_KEY=... agore eval eval skills/diataxis/evals/eval.glm.yaml --concurrency 1 --out runs
+ZHIPU_API_KEY=... agore eval eval skills/diataxis/evals/eval.glm.yaml --out runs
 ```

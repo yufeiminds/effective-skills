@@ -61,7 +61,7 @@ scorers:
     ref: llm_judge
     args:
       rubric: rubrics/diataxis-purity.md
-      model: models.dev:zhipuai/glm-4.7-flash
+      model: glm
       include_diff: true
 metrics:
   - pass_rate
