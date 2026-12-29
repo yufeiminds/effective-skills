@@ -5,3 +5,26 @@
 go = "1.27.4"   # mirrors the go directive in cli/go.mod (cli/ validator)
 node = "24"     # `skills` CLI (installation, smoke tests)
 python = "3.13" # skill-creator eval tooling (development dependency)
+
+[tasks."agore:sync"]
+description = "Install the agore plugins declared in agore.yaml"
+run = "agore plugin sync"
+
+[tasks."agore:inspect"]
+description = "Inspect all skills with agore-skill"
+run = "agore skill inspect"
+
+[tasks."agore:lint"]
+description = "Lint all skills strictly with agore-skill"
+run = "agore skill lint --strict"
+
+[tasks."agore:eval:mock"]
+description = "Run the zero-key diataxis agore-eval smoke suite"
+run = [
+  "agore eval inspect skills/diataxis/evals/eval.mock.yaml",
+  "agore eval eval skills/diataxis/evals/eval.mock.yaml --out runs --quiet",
+]
+
+[tasks."test:eval:diataxis"]
+description = "Run the deterministic diataxis grader unit tests"
+run = "python3 -m unittest discover -s skills/diataxis/evals/scripts -p 'test_*.py' -v"

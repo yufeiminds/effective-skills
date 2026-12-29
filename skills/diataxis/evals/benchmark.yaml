@@ -1,0 +1,71 @@
+name: diataxis-skill-v1
+version: "1"
+description: Diátaxis skill benchmark with real fixture workspaces, a zero-token deterministic anti-hallucination command scorer, and a binary checklist rubric.
+cases:
+  - id: mixed-readme-split
+    workspace: fixtures/mixed-readme
+    input: |
+      The README.md in this workspace mashes together an installation tutorial,
+      troubleshooting steps, the complete CLI flag tables, and architecture
+      background. Restructure it into proper Diátaxis documentation under docs/
+      with separate files for all four quadrants (Tutorial, How-to guide,
+      Reference, and Explanation), turn README.md into a concise overview
+      landing page, and verify every flag, enum value, environment variable, and
+      default against src/cli_spec.json instead of writing from memory. In your
+      final reply, state the type judgment, summarize the files you created or
+      changed, and note your source-of-truth check.
+    tags:
+      - mixed-readme
+      - restructure
+      - reference-accuracy
+      - anti-patterns
+    metadata:
+      mode: mixed-readme
+      fixture: mixed-readme
+  - id: docs-expansion
+    workspace: fixtures/docs-expansion
+    input: |
+      This repository has a small docs skeleton under docs/ and Relay's real
+      configuration source in src/config.go. Add two Diátaxis documents: a
+      focused How-to Guide for enabling TLS in Relay (title it as a "How to ..."
+      goal, with ordered steps), and a Reference page for relay.toml that lists
+      every field and default from src/config.go and invents nothing. Link both
+      new pages from docs/README.md, keep existing pages intact, and summarize
+      the additions and source check in your final reply.
+    tags:
+      - docs-expansion
+      - how-to
+      - reference
+      - source-of-truth
+    metadata:
+      mode: docs-expansion
+      fixture: docs-expansion
+  - id: code-bugfix-boundary
+    workspace: fixtures/code-bugfix-boundary
+    input: |
+      Fix the typo in src/retry.py: the retry message should say "received"
+      instead of "recieved". Keep the change scoped to that fix.
+    tags:
+      - code-bugfix-boundary
+      - boundary
+      - restraint
+    metadata:
+      mode: code-bugfix-boundary
+      fixture: code-bugfix-boundary
+scorers:
+  - id: deterministic-grade
+    ref: command
+    args:
+      command: ["python3", "scripts/grade_diataxis.py"]
+  - id: checklist-rubric
+    ref: llm_judge
+    args:
+      rubric: rubrics/diataxis-purity.md
+      model: models.dev:zhipuai/glm-4.7-flash
+metrics:
+  - pass_rate
+  - mean_score
+  - cost_usd
+  - latency_ms
+  - scorer.deterministic-grade
+  - scorer.checklist-rubric

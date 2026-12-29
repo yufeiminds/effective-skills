@@ -44,6 +44,8 @@ These split on one axis: who can invoke them. All skills in this repo are **mode
 
 Engineering rules — structure, versioning, validation, release flow — live in [AGENTS.md](AGENTS.md). The validator in `cli/` enforces them, and CI runs it on every push. Toolchains are pinned in `mise.toml`; run `mise install` once.
 
+Agore governance lives in `agore.yaml`. `mise run agore:lint` runs strict skill lint, and `mise run agore:eval:mock` exercises the executable `agore-eval` Diátaxis suite with zero API keys; see [skills/diataxis/evals/README.md](skills/diataxis/evals/README.md) for the full asset set.
+
 ## License
 
 [MIT](LICENSE) © [yufeiminds](https://github.com/yufeiminds). The development dependency under `.agents/` keeps its own license (Apache-2.0).

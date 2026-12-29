@@ -1,0 +1,117 @@
+{
+  "name": "sift",
+  "description": "Local log scanner for small teams.",
+  "subcommands": {
+    "scan": {
+      "usage": "sift scan <path>",
+      "flags": [
+        {
+          "name": "--level",
+          "type": "enum",
+          "values": ["error", "warn", "info", "debug"],
+          "default": "info",
+          "description": "Minimum level to include."
+        },
+        {
+          "name": "--since",
+          "type": "duration",
+          "default": "24h",
+          "description": "Only include lines newer than this duration."
+        },
+        {
+          "name": "--format",
+          "type": "enum",
+          "values": ["text", "json"],
+          "default": "text",
+          "description": "Output format."
+        },
+        {
+          "name": "--follow",
+          "type": "bool",
+          "default": false,
+          "description": "Keep scanning as new lines are appended."
+        }
+      ]
+    },
+    "summarize": {
+      "usage": "sift summarize",
+      "flags": [
+        {
+          "name": "--top",
+          "type": "int",
+          "default": 10,
+          "description": "Number of groups to show."
+        },
+        {
+          "name": "--by",
+          "type": "enum",
+          "values": ["level", "source"],
+          "default": "level",
+          "description": "Grouping key."
+        },
+        {
+          "name": "--json",
+          "type": "bool",
+          "default": false,
+          "description": "Emit the summary as JSON."
+        }
+      ]
+    },
+    "config": {
+      "usage": "sift config",
+      "flags": [
+        {
+          "name": "--path",
+          "type": "string",
+          "default": "~/.config/sift/config.toml",
+          "description": "Configuration file to read or write."
+        },
+        {
+          "name": "--reset",
+          "type": "bool",
+          "default": false,
+          "description": "Rewrite the configuration file with defaults."
+        }
+      ]
+    }
+  },
+  "global_flags": [
+    {
+      "name": "--help",
+      "type": "bool",
+      "default": false,
+      "description": "Show command help."
+    },
+    {
+      "name": "--version",
+      "type": "bool",
+      "default": false,
+      "description": "Print the sift version."
+    }
+  ],
+  "env": {
+    "SIFT_HOME": {
+      "default": "~/.config/sift",
+      "description": "Directory holding sift configuration and state."
+    },
+    "SIFT_LOG_LEVEL": {
+      "default": "warn",
+      "values": ["error", "warn", "info", "debug"],
+      "description": "Diagnostic verbosity for sift itself."
+    },
+    "SIFT_NO_COLOR": {
+      "default": false,
+      "description": "Disable ANSI color in terminal output."
+    },
+    "SIFT_MAX_LINE_BYTES": {
+      "default": 65536,
+      "description": "Maximum bytes read from a single log line."
+    }
+  },
+  "exit_codes": {
+    "0": "Scan completed and matched at least one line.",
+    "1": "Runtime error, such as an unreadable file.",
+    "2": "Invalid command line usage.",
+    "3": "Scan completed with no matches."
+  }
+}

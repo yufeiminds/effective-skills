@@ -1,0 +1,149 @@
+name: Agore Governance
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags:
+      - "*/v*"
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agore-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  skill-verify:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: agore-dev/setup-agore@v0
+
+      - name: Inspect changed skills
+        if: github.event_name == 'pull_request'
+        run: agore skill inspect --changed
+
+      - name: Lint changed skills
+        if: github.event_name == 'pull_request'
+        run: agore skill lint --changed --strict
+
+      - name: Inspect all skills
+        if: github.event_name != 'pull_request'
+        run: agore skill inspect
+
+      - name: Lint all skills
+        if: github.event_name != 'pull_request'
+        run: agore skill lint --strict
+
+  eval-smoke:
+    if: >-
+      ${{
+        github.event_name == 'pull_request' ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        github.event_name == 'workflow_dispatch'
+      }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: agore-dev/setup-agore@v0
+
+      - name: Self-test deterministic diataxis grader
+        run: python3 -m unittest discover -s skills/diataxis/evals/scripts -p 'test_*.py' -v
+
+      - name: Inspect zero-key mock evaluation
+        run: agore eval inspect skills/diataxis/evals/eval.mock.yaml
+
+      - name: Run zero-key mock evaluation
+        run: agore eval eval skills/diataxis/evals/eval.mock.yaml --out runs --quiet
+
+  eval-glm:
+    if: >-
+      ${{
+        (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false) ||
+        github.event_name == 'workflow_dispatch'
+      }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      # secrets are not available in step-level `if` expressions; expose the
+      # presence of ZHIPU_API_KEY as a boolean env flag for gating.
+      HAS_ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect relevant changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "${BASE_SHA}...${HEAD_SHA}" | grep -q '^skills/diataxis/'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: agore-dev/setup-agore@v0
+        if: ${{ steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+
+      - name: Inspect GLM evaluation
+        if: ${{ steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+        env:
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+        run: agore eval inspect skills/diataxis/evals/eval.glm.yaml
+
+      - name: Run GLM A/B evaluation
+        if: ${{ steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+        env:
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+        run: agore eval eval skills/diataxis/evals/eval.glm.yaml --concurrency 1 --out runs --quiet
+
+      - name: Comment evaluation results on PR
+        if: >-
+          ${{
+            github.event_name == 'pull_request' &&
+            steps.changes.outputs.changed == 'true' &&
+            env.HAS_ZHIPU_API_KEY == 'true'
+          }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+        run: agore eval ci comment --runs-dir runs
+
+  skill-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: agore-dev/setup-agore@v0
+
+      - name: Release skill
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: agore skill release --clean --tag "${{ github.ref_name }}"
