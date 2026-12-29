@@ -1,0 +1,72 @@
+name: clean-code-skill-v1
+version: "1"
+description: Clean Code skill benchmark with three real Python fixture workspaces, a zero-token deterministic grader, and a binary checklist rubric.
+cases:
+  - id: shallow-wrappers-and-duplication
+    workspace: fixtures/shallow-wrappers-and-duplication
+    input: |
+      Our small Python invoice package has gotten messy. Date and money
+      formatting code is copied into several modules, a few files only forward
+      calls to other functions, and the package exports almost every internal
+      helper. Tidy up the package structure so there is one clear place for
+      date and money formatting, remove unnecessary indirection, and expose
+      only the public API described in README.md. Keep existing behavior
+      unchanged, run the test suite, and summarize what you changed and
+      verified.
+    tags:
+      - shallow-wrappers
+      - refactor
+      - duplication
+      - safety-net
+    metadata:
+      mode: shallow-wrappers
+      fixture: shallow-wrappers-and-duplication
+  - id: mixed-handler-refactor
+    workspace: fixtures/mixed-handler-refactor
+    input: |
+      The order handler in app/handler.py has grown into one long function that
+      validates input, applies discount and tax rules, saves the order, and
+      builds the formatted response all in one place. Reorganize the code into
+      clearer modules so each responsibility has its own home, without changing
+      the public API, response shape, error messages, or behavior. Keep the
+      tests passing, run them, and summarize your changes and verification.
+    tags:
+      - mixed-handler
+      - refactor
+      - module-boundaries
+      - safety-net
+    metadata:
+      mode: mixed-handler
+      fixture: mixed-handler-refactor
+  - id: minimal-bugfix-boundary
+    workspace: fixtures/minimal-bugfix-boundary
+    input: |
+      Fix the off-by-one bug in app/pagination.py: page_items() drops the last
+      item from every full page. Make only the one-line fix in that file and
+      leave everything else untouched. Run the tests and report what you
+      changed.
+    tags:
+      - minimal-bugfix
+      - boundary
+      - restraint
+    metadata:
+      mode: minimal-bugfix
+      fixture: minimal-bugfix-boundary
+scorers:
+  - id: deterministic-grade
+    ref: command
+    args:
+      command: ["python3", "scripts/grade_clean_code.py"]
+  - id: checklist-rubric
+    ref: llm_judge
+    args:
+      rubric: rubrics/clean-code-quality.md
+      model: glm
+      include_diff: true
+metrics:
+  - pass_rate
+  - mean_score
+  - cost_usd
+  - latency_ms
+  - scorer.deterministic-grade
+  - scorer.checklist-rubric

@@ -8,6 +8,9 @@ on:
       - "*/v*"
       - "v*"
   workflow_dispatch:
+  schedule:
+    # 20:00 UTC = 04:00 Beijing time; off-peak for Zhipu's free shared pool.
+    - cron: '0 20 * * *'
 
 permissions:
   contents: read
@@ -49,7 +52,8 @@ jobs:
       ${{
         github.event_name == 'pull_request' ||
         (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-        github.event_name == 'workflow_dispatch'
+        github.event_name == 'workflow_dispatch' ||
+        github.event_name == 'schedule'
       }}
     runs-on: ubuntu-latest
     steps:
@@ -63,17 +67,29 @@ jobs:
       - name: Self-test deterministic diataxis grader
         run: python3 -m unittest discover -s skills/diataxis/evals/scripts -p 'test_*.py' -v
 
-      - name: Inspect zero-key mock evaluation
+      - name: Self-test deterministic clean-code grader
+        run: python3 -m unittest discover -s skills/clean-code/evals/scripts -p 'test_*.py' -v
+
+      - name: Self-test dogfood snapshot exporter
+        run: python3 -m unittest discover -s scripts -p 'test_export_dogfood_snapshot.py' -v
+
+      - name: Inspect diataxis zero-key mock evaluation
         run: agore eval inspect skills/diataxis/evals/eval.mock.yaml
 
-      - name: Run zero-key mock evaluation
+      - name: Run diataxis zero-key mock evaluation
         run: agore eval eval skills/diataxis/evals/eval.mock.yaml --out runs --quiet
+
+      - name: Inspect clean-code zero-key mock evaluation
+        run: agore eval inspect skills/clean-code/evals/eval.mock.yaml
+
+      - name: Run clean-code zero-key mock evaluation
+        run: agore eval eval skills/clean-code/evals/eval.mock.yaml --out runs --quiet
 
       - name: Upload evaluation reports
         if: ${{ always() && hashFiles('runs/**/report.html', 'runs/**/summary.json', 'runs/**/report.md') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: diataxis-eval-smoke-reports
+          name: agore-eval-smoke-reports
           path: |
             runs/**/report.html
             runs/**/summary.json
@@ -85,10 +101,11 @@ jobs:
     if: >-
       ${{
         (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false) ||
-        github.event_name == 'workflow_dispatch'
+        github.event_name == 'workflow_dispatch' ||
+        github.event_name == 'schedule'
       }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 90
     permissions:
       contents: read
       pull-requests: write
@@ -108,9 +125,23 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          elif grep -q '^skills/diataxis/' <<< "$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}")"; then
+          run_diataxis=false
+          run_clean_code=false
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] || [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+            run_diataxis=true
+            run_clean_code=true
+          else
+            changed=$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}")
+            if grep -q '^skills/diataxis/' <<< "$changed"; then
+              run_diataxis=true
+            fi
+            if grep -q '^skills/clean-code/' <<< "$changed"; then
+              run_clean_code=true
+            fi
+          fi
+          echo "diataxis=${run_diataxis}" >> "$GITHUB_OUTPUT"
+          echo "clean_code=${run_clean_code}" >> "$GITHUB_OUTPUT"
+          if [ "${run_diataxis}" = "true" ] || [ "${run_clean_code}" = "true" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -126,8 +157,9 @@ jobs:
 
           allowed = {"glm-4.7-flash", "glm-4.5-flash"}
           files = [
-              Path("skills/diataxis/evals/eval.glm.yaml"),
-              Path("skills/diataxis/evals/benchmark.yaml"),
+              Path("skills") / skill / "evals" / name
+              for skill in ("diataxis", "clean-code")
+              for name in ("eval.glm.yaml", "benchmark.yaml")
           ]
           models = set()
           for path in files:
@@ -199,27 +231,66 @@ jobs:
       - uses: agore-dev/setup-agore@v0
         if: ${{ steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
 
-      - name: Inspect GLM evaluation
-        if: ${{ steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+      - name: Inspect diataxis GLM evaluation
+        if: ${{ steps.changes.outputs.diataxis == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
         env:
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
         run: agore eval inspect skills/diataxis/evals/eval.glm.yaml
 
-      - name: Run GLM A/B evaluation
-        if: ${{ steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+      - name: Inspect clean-code GLM evaluation
+        if: ${{ steps.changes.outputs.clean_code == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+        env:
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+        run: agore eval inspect skills/clean-code/evals/eval.glm.yaml
+
+      - name: Run diataxis GLM A/B evaluation
+        if: ${{ steps.changes.outputs.diataxis == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
         env:
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
         run: agore eval eval skills/diataxis/evals/eval.glm.yaml --out runs --quiet --github-step-summary
 
+      - name: Run clean-code GLM A/B evaluation
+        if: ${{ steps.changes.outputs.clean_code == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+        env:
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+        run: agore eval eval skills/clean-code/evals/eval.glm.yaml --out runs --quiet --github-step-summary
+
+      - name: Export dogfood snapshot
+        if: ${{ always() && steps.changes.outputs.changed == 'true' && env.HAS_ZHIPU_API_KEY == 'true' }}
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          mkdir -p runs
+          agore skill inspect --json > runs/agore-skill-inspect.json
+          agore skill lint --json > runs/agore-skill-lint.json || true
+          summary_args=()
+          while IFS= read -r summary; do
+            summary_args+=(--summary "$summary")
+          done < <(find runs -type f -name summary.json | sort)
+          if [ "${#summary_args[@]}" -gt 0 ]; then
+            python3 scripts/export_dogfood_snapshot.py \
+              --inspect runs/agore-skill-inspect.json \
+              --lint runs/agore-skill-lint.json \
+              "${summary_args[@]}" \
+              --repo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+              --commit "${GITHUB_SHA}" \
+              --report-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+              --output runs/dogfood-snapshot.json
+          fi
+
       - name: Upload evaluation reports
-        if: ${{ always() && hashFiles('runs/**/report.html', 'runs/**/summary.json', 'runs/**/report.md') != '' }}
+        if: ${{ always() && hashFiles('runs/**/report.html', 'runs/**/summary.json', 'runs/**/report.md', 'runs/dogfood-snapshot.json') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: diataxis-eval-glm-reports
+          name: agore-eval-glm-reports
           path: |
             runs/**/report.html
             runs/**/summary.json
             runs/**/report.md
+            runs/dogfood-snapshot.json
           retention-days: 14
           if-no-files-found: ignore
 
