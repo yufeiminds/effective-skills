@@ -7,9 +7,10 @@ evaluation asset for this skill.
 ## Files
 
 - `benchmark.yaml` — three realistic workspace cases (`mixed-readme`,
-  `docs-expansion`, `code-bugfix-boundary`). It runs the zero-token command
-  scorer `scripts/grade_diataxis.py` and the binary checklist rubric
-  `rubrics/diataxis-purity.md`.
+  `docs-expansion`, `code-bugfix-boundary`) with natural, de-spoiled prompts so
+  the `none` baseline is not handed the Diátaxis playbook. It runs the
+  zero-token command scorer `scripts/grade_diataxis.py` and the binary
+  checklist rubric `rubrics/diataxis-purity.md`.
 - `eval.mock.yaml` — zero-key CI smoke test. A scripted mock model writes a
   compliant fixture solution so the workspace, builtin agent, and deterministic
   command scorer run end to end without any API key.
@@ -33,3 +34,6 @@ agore eval eval skills/diataxis/evals/eval.mock.yaml --out runs --quiet
 # Local GLM free-tier A/B run (needs ZHIPU_API_KEY):
 ZHIPU_API_KEY=... agore eval eval skills/diataxis/evals/eval.glm.yaml --out runs
 ```
+
+In CI, both eval jobs upload `runs/**/report.html`, `runs/**/summary.json`, and
+`runs/**/report.md` as GitHub Actions artifacts retained for 14 days.

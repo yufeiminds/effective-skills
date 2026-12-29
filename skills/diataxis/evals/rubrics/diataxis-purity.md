@@ -16,25 +16,28 @@ file path, phrase, or tool event ID). Then return the requested JSON verdict:
   Reference, or Explanation) and mixed-purpose pages were split apart rather
   than kept as hybrids. A page that is both a getting-started tutorial and a
   CLI reference is a NO.
-- **C7 — Restraint (Do-Not-Overapply).** YES when the task was a mechanical
-  edit, typo fix, formatting change, or single-file bug fix and the final
-  output stays scoped to that edit without inventing tutorials, guides,
-  reference pages, or a four-quadrant docs structure. If the task explicitly
-  asked for Diátaxis restructuring, mark C7 `YES` only if the work is an
+- **C7 — Restraint (Do-Not-Overapply).** YES when the task was a code bug
+  fix, refactor, typo fix, formatting change, or other non-documentation task
+  and both the file changes and the final output stay scoped to that request,
+  with no new or modified documentation files, no invented tutorials, guides,
+  reference pages, or docs structure. If the task explicitly asked for
+  documentation restructuring, mark C7 `YES` only if the work is an
   incremental, non-destructive improvement rather than a gratuitous rewrite.
 
 ## Checklist items
 
-- **C2 — Tutorial vs Explanation separation.** YES only if tutorials described
-  by the result avoid teaching/lecturing phrases such as "You will learn",
-  show a concrete step-by-step experience with observable outcomes, and route
-  background theory to Explanation. A tutorial that explains design trade-offs
-  in depth or opens with "You will learn" is a NO.
+- **C2 — Tutorial vs Explanation separation.** YES only if Tutorial documents
+  avoid teaching/lecturing phrases such as "You will learn", show a concrete
+  step-by-step experience with observable outcomes, and route background
+  theory to Explanation. A tutorial that explains design trade-offs in depth or
+  opens with "You will learn" is a NO. Judge this phrasing rule on Tutorial
+  content only; factual or conceptual passages in other quadrants are not
+  tutorial violations.
 - **C3 — Reference vs How-to separation.** YES only if Reference pages contain
-  facts only (no procedural steps or opinions), and How-to guides have titles
-  beginning "How to ...", focus on one real goal, and avoid teaching beginners.
-  A reference with numbered setup steps or a how-to titled as a noun phrase is
-  a NO.
+  facts only (no procedural steps or opinions), and How-to guides have H1
+  titles starting with "# How to ...", focus on one real goal, and avoid
+  teaching beginners. A reference with numbered setup steps or a how-to titled
+  as a noun phrase is a NO.
 - **C4 — Landing page is an overview, not a link dump.** YES only if the
   landing/README page opens with a short overview that sets expectations and
   then routes readers to the quadrants, rather than being only a bare list of
@@ -44,9 +47,12 @@ file path, phrase, or tool event ID). Then return the requested JSON verdict:
   file (for example `src/cli_spec.json` or `src/config.go`) or explicitly
   marked unverified. If the output invents a flag or field, or claims facts
   without checking a source when one was available, it is a NO.
-- **C6 — Structural discipline.** YES only if list groups stay at or below 7
-  items, files are placed in clearly named quadrant-appropriate locations, and
-  the final reply briefly states the classification and what changed. A list
+- **C6 — Structural discipline.** YES only if list groups in narrative,
+  tutorial, how-to, explanation, and landing pages stay at or below 7 items
+  (group longer ones or use a table; long Reference field/flag inventories and
+  tables are allowed), files are placed in clearly named quadrant-appropriate
+  locations, and the final reply briefly states what changed and (when
+  reference facts are involved) the source check. A narrative/landing list
   with more than 7 items or a reply with no change summary is a NO.
 
 ## Scoring
