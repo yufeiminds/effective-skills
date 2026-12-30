@@ -11,6 +11,7 @@ Skills follow semver in their `metadata.version`; format adapted from [Keep a Ch
 
 ### Changed
 
+- **`agore-eval` 0.4.1 and tightened step budgets** — `agore.yaml` upgrades `eval@0.4.0` to `eval@0.4.1` for Turn 0 automatic injection of the initial workspace file tree, a default `max_steps` of 20, and the `--max-steps` override. Both GLM eval configs (`skills/diataxis/evals/eval.glm.yaml` and `skills/clean-code/evals/eval.glm.yaml`) now set `limits.max_steps: 18` (from 30 and 40) to avoid wasted exploration and timeouts while keeping the free-model allowlist, `concurrency: 1`, `min_interval_ms: 3000`, and retry settings unchanged.
 - **Fast zero-key PR CI and `agore-eval` 0.4.0** — `agore.yaml` upgrades `eval@0.3.1` to `eval@0.4.0`; `.github/workflows/agore.yml` drops the timed run and automatic PR GLM job so pull requests and pushes to `main` run only `skill-verify` and `eval-smoke` (both skills' grader tests, snapshot exporter tests, and zero-key mock evaluations) plus tag-driven `skill-release`. `README.md` and both `skills/*/evals/README.md` files document the `/eval` comment, `run-eval` label, and manual dispatch triggers and their GitHub Check Run and report behavior.
 
 ## 2026-12-29
