@@ -16,6 +16,9 @@
 # the same Gate, pacing, retry policy, and disabled thinking. ZHIPU_API_KEY is
 # read through the catalog's provider env mapping. The `shell` tool is enabled
 # so the agent can run the fixture's unit tests to prove behavior is unchanged.
+# agore-eval 0.4.1 injects the initial workspace tree at Turn 0 by default, so
+# the solver can plan from the tree instead of spending steps listing files;
+# max_steps is tightened to 18 to avoid wasted exploration and timeouts.
 name: clean-code-glm-ab
 version: "1"
 description: Compare GLM-4.7-Flash without a skill and with the clean-code skill on the three Clean Code fixtures.
@@ -26,7 +29,7 @@ agents:
     driver: builtin
     tools: [read_file, write_file, list_dir, shell]
     limits:
-      max_steps: 40
+      max_steps: 18
       timeout_s: 900
 models:
   glm:

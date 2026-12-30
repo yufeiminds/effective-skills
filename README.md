@@ -44,7 +44,7 @@ These split on one axis: who can invoke them. All skills in this repo are **mode
 
 Engineering rules — structure, versioning, validation, release flow — live in [AGENTS.md](AGENTS.md). The validator in `cli/` enforces them, and CI runs it on every push. Toolchains are pinned in `mise.toml`; run `mise install` once.
 
-Agore governance lives in `agore.yaml` (`skill@0.4`, `eval@0.4.0`). `mise run agore:lint` runs strict skill lint, and `mise run agore:eval:mock` exercises the executable `agore-eval` suites for both skills with zero API keys; see [skills/diataxis/evals/README.md](skills/diataxis/evals/README.md) and [skills/clean-code/evals/README.md](skills/clean-code/evals/README.md) for the full asset sets.
+Agore governance lives in `agore.yaml` (`skill@0.4`, `eval@0.4.1`). `mise run agore:lint` runs strict skill lint, and `mise run agore:eval:mock` exercises the executable `agore-eval` suites for both skills with zero API keys; see [skills/diataxis/evals/README.md](skills/diataxis/evals/README.md) and [skills/clean-code/evals/README.md](skills/clean-code/evals/README.md) for the full asset sets.
 
 CI on pull requests and pushes to `main` runs only fast zero-key checks — skill inspect/lint, grader and script unit tests, and both mock evaluations — plus tag-driven skill releases. Model-backed evaluation is opt-in through [`.github/workflows/eval-on-demand.yml`](.github/workflows/eval-on-demand.yml):
 
