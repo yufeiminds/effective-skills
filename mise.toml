@@ -22,9 +22,9 @@ run = "agore skill lint --strict"
 description = "Run the zero-key diataxis and clean-code agore-eval smoke suites"
 run = [
   "agore eval inspect skills/diataxis/evals/eval.mock.yaml",
-  "agore eval eval skills/diataxis/evals/eval.mock.yaml --out runs --quiet",
+  "agore eval run skills/diataxis/evals/eval.mock.yaml --out runs --quiet",
   "agore eval inspect skills/clean-code/evals/eval.mock.yaml",
-  "agore eval eval skills/clean-code/evals/eval.mock.yaml --out runs --quiet",
+  "agore eval run skills/clean-code/evals/eval.mock.yaml --out runs --quiet",
 ]
 
 [tasks."test:eval:diataxis"]

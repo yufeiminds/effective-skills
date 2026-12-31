@@ -29,10 +29,10 @@ evaluation asset for this skill.
 ```shell
 python3 -m unittest discover -s skills/diataxis/evals/scripts -p 'test_*.py' -v
 agore eval inspect skills/diataxis/evals/eval.mock.yaml
-agore eval eval skills/diataxis/evals/eval.mock.yaml --out runs --quiet
+agore eval run skills/diataxis/evals/eval.mock.yaml --out runs --quiet
 
 # Local GLM free-tier A/B run (needs ZHIPU_API_KEY):
-ZHIPU_API_KEY=... agore eval eval skills/diataxis/evals/eval.glm.yaml --out runs
+ZHIPU_API_KEY=... agore eval run skills/diataxis/evals/eval.glm.yaml --out runs
 ```
 
 In CI, `eval-smoke` runs the zero-key mock suite on pull requests and pushes to

@@ -3,6 +3,12 @@
 All notable changes to this repository are documented here.
 Skills follow semver in their `metadata.version`; format adapted from [Keep a Changelog](https://keepachangelog.com).
 
+## 2026-12-31
+
+### Changed
+
+- **`agore-eval` 0.5.0 migration** — `agore.yaml` upgrades `eval@0.4.1` to `eval@0.5.0`; workflows, `mise.toml`, and eval READMEs switch from `agore eval eval` to `agore eval run`; both GLM eval configs group `timeout_s`, `rate_limit`, and `retry` under `models.glm.transport`. `.github/workflows/eval-on-demand.yml` adopts the v0.5.0 CLI (`--check-name`, positional `ci check` summary, global `--out` for `ci comment`) and enables the two-stage cache read-only for PR evaluation (`actions/cache/restore@v4`, `--cache=read`, `AGORE_EVAL_CACHE_TTL: 14d`) while keeping checkout pinned to the trigger-resolved `head_sha`.
+
 ## 2026-12-30
 
 ### Added

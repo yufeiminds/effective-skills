@@ -73,13 +73,13 @@ jobs:
         run: agore eval inspect skills/diataxis/evals/eval.mock.yaml
 
       - name: Run diataxis zero-key mock evaluation
-        run: agore eval eval skills/diataxis/evals/eval.mock.yaml --out runs --quiet
+        run: agore eval run skills/diataxis/evals/eval.mock.yaml --out runs --quiet
 
       - name: Inspect clean-code zero-key mock evaluation
         run: agore eval inspect skills/clean-code/evals/eval.mock.yaml
 
       - name: Run clean-code zero-key mock evaluation
-        run: agore eval eval skills/clean-code/evals/eval.mock.yaml --out runs --quiet
+        run: agore eval run skills/clean-code/evals/eval.mock.yaml --out runs --quiet
 
       - name: Upload evaluation reports
         if: ${{ always() && hashFiles('runs/**/report.html', 'runs/**/summary.json', 'runs/**/report.md') != '' }}

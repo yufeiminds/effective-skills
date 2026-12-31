@@ -31,10 +31,10 @@ evaluation asset for this skill.
 ```shell
 python3 -m unittest discover -s skills/clean-code/evals/scripts -p 'test_*.py' -v
 agore eval inspect skills/clean-code/evals/eval.mock.yaml
-agore eval eval skills/clean-code/evals/eval.mock.yaml --out runs --quiet
+agore eval run skills/clean-code/evals/eval.mock.yaml --out runs --quiet
 
 # Local GLM free-tier A/B run (needs ZHIPU_API_KEY):
-ZHIPU_API_KEY=... agore eval eval skills/clean-code/evals/eval.glm.yaml --out runs
+ZHIPU_API_KEY=... agore eval run skills/clean-code/evals/eval.glm.yaml --out runs
 ```
 
 In CI, `eval-smoke` runs the zero-key mock suite on pull requests and pushes to
