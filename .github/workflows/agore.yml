@@ -30,19 +30,19 @@ jobs:
 
       - name: Inspect changed skills
         if: github.event_name == 'pull_request'
-        run: agore skill inspect --changed
+        run: agore-skill inspect --changed
 
       - name: Lint changed skills
         if: github.event_name == 'pull_request'
-        run: agore skill lint --changed --strict
+        run: agore-skill lint --changed --strict
 
       - name: Inspect all skills
         if: github.event_name != 'pull_request'
-        run: agore skill inspect
+        run: agore-skill inspect
 
       - name: Lint all skills
         if: github.event_name != 'pull_request'
-        run: agore skill lint --strict
+        run: agore-skill lint --strict
 
   eval-smoke:
     if: >-
@@ -70,16 +70,16 @@ jobs:
         run: python3 -m unittest discover -s scripts -p 'test_export_dogfood_snapshot.py' -v
 
       - name: Inspect diataxis zero-key mock evaluation
-        run: agore eval inspect skills/diataxis/evals/eval.mock.yaml
+        run: agore-eval inspect skills/diataxis/evals/eval.mock.yaml
 
       - name: Run diataxis zero-key mock evaluation
-        run: agore eval run skills/diataxis/evals/eval.mock.yaml --out runs --quiet
+        run: agore-eval run skills/diataxis/evals/eval.mock.yaml --out runs --quiet
 
       - name: Inspect clean-code zero-key mock evaluation
-        run: agore eval inspect skills/clean-code/evals/eval.mock.yaml
+        run: agore-eval inspect skills/clean-code/evals/eval.mock.yaml
 
       - name: Run clean-code zero-key mock evaluation
-        run: agore eval run skills/clean-code/evals/eval.mock.yaml --out runs --quiet
+        run: agore-eval run skills/clean-code/evals/eval.mock.yaml --out runs --quiet
 
       - name: Upload evaluation reports
         if: ${{ always() && hashFiles('runs/**/report.html', 'runs/**/summary.json', 'runs/**/report.md') != '' }}
@@ -96,6 +96,7 @@ jobs:
   skill-release:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     steps:
@@ -106,7 +107,41 @@ jobs:
 
       - uses: agore-dev/setup-agore@v0
 
+      - name: Verify tag commit is on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor HEAD origin/main
+
       - name: Release skill
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: agore skill release --clean --tag "${{ github.ref_name }}"
+          CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
+        run: agore-skill release --verbose --clean --tag "${{ github.ref_name }}"
+
+      - name: Write release summary
+        if: ${{ always() }}
+        run: |
+          {
+            echo "## Skill release"
+            echo ""
+            echo "- Tag: \`${{ github.ref_name }}\`"
+            echo ""
+            if [ -d dist ]; then
+              echo "### Artifacts"
+              echo ""
+              find dist -maxdepth 1 -type f | sort | while IFS= read -r file; do
+                echo "- \`${file}\`"
+              done
+              echo ""
+              checksums="$(find dist -maxdepth 1 -type f -name '*_checksums.txt' | sort | head -n 1)"
+              if [ -n "${checksums}" ]; then
+                echo "### Checksums"
+                echo ""
+                echo '```'
+                cat "${checksums}"
+                echo '```'
+              fi
+            else
+              echo "No \`dist/\` artifacts were produced."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -12,19 +12,19 @@ run = "agore plugin sync"
 
 [tasks."agore:inspect"]
 description = "Inspect all skills with agore-skill"
-run = "agore skill inspect"
+run = "agore-skill inspect"
 
 [tasks."agore:lint"]
 description = "Lint all skills strictly with agore-skill"
-run = "agore skill lint --strict"
+run = "agore-skill lint --strict"
 
 [tasks."agore:eval:mock"]
 description = "Run the zero-key diataxis and clean-code agore-eval smoke suites"
 run = [
-  "agore eval inspect skills/diataxis/evals/eval.mock.yaml",
-  "agore eval run skills/diataxis/evals/eval.mock.yaml --out runs --quiet",
-  "agore eval inspect skills/clean-code/evals/eval.mock.yaml",
-  "agore eval run skills/clean-code/evals/eval.mock.yaml --out runs --quiet",
+  "agore-eval inspect skills/diataxis/evals/eval.mock.yaml",
+  "agore-eval run skills/diataxis/evals/eval.mock.yaml --out runs --quiet",
+  "agore-eval inspect skills/clean-code/evals/eval.mock.yaml",
+  "agore-eval run skills/clean-code/evals/eval.mock.yaml --out runs --quiet",
 ]
 
 [tasks."test:eval:diataxis"]

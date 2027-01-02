@@ -4,8 +4,8 @@
 The snapshot conforms to ``agore.dev/lib/dogfood-schema.ts``
 (``schemaVersion: "1.0"``). It is built offline from:
 
-* ``agore skill inspect --json`` output,
-* ``agore skill lint --json`` output,
+* ``agore skill inspect --format json`` output,
+* ``agore skill lint --format json`` output,
 * one or more ``agore-eval`` ``summary.json`` files
   (``schema: agore-eval.summary/v1``).
 
@@ -240,7 +240,7 @@ def build_skills(
         errors = 0
         warnings = 0
         for diag in diagnostics:
-            diag_skill = str(diag.get("skill") or "").strip()
+            diag_skill = str(diag.get("skill_name") or diag.get("skill") or "").strip()
             diag_dir = normalize_posix(diag.get("skill_dir"))
             if diag_skill == name or (diag_dir and diag_dir == skill_dir):
                 severity = str(diag.get("severity") or "").strip().lower()
@@ -589,12 +589,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--inspect",
         required=True,
-        help="path to `agore skill inspect --json` output",
+        help="path to `agore skill inspect --format json` output",
     )
     parser.add_argument(
         "--lint",
         required=True,
-        help="path to `agore skill lint --json` output",
+        help="path to `agore skill lint --format json` output",
     )
     parser.add_argument(
         "--summary",
