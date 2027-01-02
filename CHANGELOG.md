@@ -3,6 +3,12 @@
 All notable changes to this repository are documented here.
 Skills follow semver in their `metadata.version`; format adapted from [Keep a Changelog](https://keepachangelog.com).
 
+## 2027-01-02
+
+### Changed
+
+- **`agore-skill` 0.5.0-rc.1 migration and multi-channel releases** — `agore.yaml` upgrades `plugins` to `[skill@0.5.0-rc.1, eval@0.5.0]` and declares ordered `github` then `clawhub` release publishers without a global `slug`, so each skill publishes to its own ClawHub slug. `scripts/export_dogfood_snapshot.py` and its tests consume the v0.5.0 `--format json` fields (`skill_name`, lowercase `severity`), and its CLI/help text drops the removed `--json` flag. `.github/workflows/agore.yml` binds `skill-release` to the protected `release` environment, verifies the tagged commit is an ancestor of `origin/main`, passes `CLAWHUB_TOKEN` to `agore-skill release --verbose --clean`, and writes a secret-free tag/artifact/checksum summary to `$GITHUB_STEP_SUMMARY`. Because `agore` 0.1.0 rejects prerelease plugin constraints such as `skill@0.5.0-rc.1` at dispatch time, workflows and mise tasks invoke the `agore-skill` and `agore-eval` binaries installed on `PATH` by `setup-agore` directly; the same major-version paths and flags are preserved.
+
 ## 2026-12-31
 
 ### Changed

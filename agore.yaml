@@ -7,7 +7,7 @@ project:
 workspace:
   base: main
 
-plugins: [skill@0.4, eval@0.5.0]
+plugins: [skill@0.5.0-rc.1, eval@0.5.0]
 
 skill:
   paths:
@@ -29,3 +29,4 @@ skill:
   release:
     publishers:
       - type: github
+      - type: clawhub

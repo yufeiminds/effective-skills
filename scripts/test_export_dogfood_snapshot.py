@@ -162,8 +162,8 @@ class BuildSnapshotTests(unittest.TestCase):
         self.diagnostics = [
             {
                 "rule_id": "TRIG-001",
-                "severity": "Warning",
-                "skill": "clean-code",
+                "severity": "warning",
+                "skill_name": "clean-code",
                 "skill_dir": "skills/clean-code",
                 "message": "weak description",
             }
