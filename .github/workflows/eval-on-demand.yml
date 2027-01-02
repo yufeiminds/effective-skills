@@ -58,7 +58,7 @@ jobs:
         name: Resolve trigger and authorize actor
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: agore-eval ci trigger --github-output
+        run: agore eval ci trigger --github-output
 
       - name: Explain skipped trigger
         if: ${{ steps.trigger.outputs.should_run != 'true' }}
@@ -186,7 +186,7 @@ jobs:
               echo "::error::Invalid eval target '${raw}'. Allowed targets: diataxis, clean-code, all."
               name="Agore Eval (invalid target)"
               check_out="$(mktemp)"
-              GITHUB_OUTPUT="${check_out}" agore-eval ci check \
+              GITHUB_OUTPUT="${check_out}" agore eval ci check \
                 --status in_progress \
                 --sha "${HEAD_SHA:-$GITHUB_SHA}" \
                 --check-name "${name}" \
@@ -198,7 +198,7 @@ jobs:
                 echo "::error::Failed to create a Check Run for the invalid eval target."
                 exit 1
               fi
-              agore-eval ci check \
+              agore eval ci check \
                 --check-run-id "${check_id}" \
                 --status completed \
                 --conclusion failure \
@@ -248,7 +248,7 @@ jobs:
           PR_NUMBER: ${{ needs.trigger.outputs.pr_number }}
         run: |
           set -euo pipefail
-          agore-eval ci check \
+          agore eval ci check \
             --status in_progress \
             --sha "${HEAD_SHA:-$GITHUB_SHA}" \
             --check-name "Agore Eval (${SKILL})" \
@@ -269,7 +269,7 @@ jobs:
             echo "::error::ZHIPU_API_KEY secret is not configured; refusing to run ${SKILL} GLM evaluation."
             exit 1
           fi
-          agore-eval run "skills/${SKILL}/evals/eval.glm.yaml" \
+          agore eval run "skills/${SKILL}/evals/eval.glm.yaml" \
             --cache=read \
             --out "runs/${SKILL}" \
             --quiet \
@@ -277,7 +277,7 @@ jobs:
 
       - name: Prune evaluation cache
         if: ${{ always() }}
-        run: agore-eval cache prune --max-size 2GB --max-age 30d
+        run: agore eval cache prune --max-size 2GB --max-age 30d
 
       - name: Upload ${{ matrix.skill }} evaluation reports
         if: ${{ always() && hashFiles('runs/**/report.html', 'runs/**/summary.json', 'runs/**/report.md') != '' }}
@@ -321,7 +321,7 @@ jobs:
           else
             args+=(--conclusion failure --title "Agore Eval (${SKILL}) failed" --message "Evaluation for ${SKILL} did not produce summary.json (step outcome: ${EVAL_OUTCOME:-unknown}, job status: ${JOB_STATUS:-unknown}). Check the workflow logs for details.")
           fi
-          agore-eval ci check "${args[@]}" --github-output
+          agore eval ci check "${args[@]}" --github-output
 
       - name: Comment evaluation results on PR
         if: >-
@@ -343,7 +343,7 @@ jobs:
             echo "No summary.json found for ${SKILL}; skipping PR comment."
             exit 0
           fi
-          agore-eval ci comment \
+          agore eval ci comment \
             --out "runs/${SKILL}" \
             --pr "${PR_NUMBER}" \
             --sha "${HEAD_SHA:-$GITHUB_SHA}" \
